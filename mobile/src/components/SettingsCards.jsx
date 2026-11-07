@@ -38,14 +38,18 @@ function useReviewCard() {
     node: (
       // ボタンは置かない。絵と一言だけで、タップするとレビュー画面へ飛ぶ（押したら二度と出さない）
       <Pressable onPress={() => { reviewWrite({ keepCard: true }); }} accessibilityRole="button"
-        accessibilityLabel="みなさまのレビューが kurofukubo を育てます。タップでレビュー画面を開く"
+        accessibilityLabel="あなたの声でもっと使いやすく。レビューを書く。タップでレビュー画面を開く"
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 18, opacity: pressed ? 0.7 : 1 })}>
         <Image
           source={resolved === 'dark' ? require('../../assets/splash-icon-dark.png') : require('../../assets/splash-icon.png')}
           style={{ width: 96, height: 96 }} resizeMode="contain" accessibilityIgnoresInvertColors />
-        <Text style={{ color: t.tx, fontSize: 19, fontWeight: '800', lineHeight: 28, flex: 1 }}>
-          {'みなさまのレビューが\nkurofukubo を育てます。'}
-        </Text>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={{ color: t.tx, fontSize: 19, fontWeight: '800', lineHeight: 28 }}>
+            {'あなたの声で\nもっと使いやすく。'}
+          </Text>
+          {/* 見た目だけの案内（帯全体がタップできる）。「応援」ではなくレビューだと分かる言い方にする（規約上、好意的な評価を誘わない） */}
+          <Text style={{ color: t.ac, fontSize: 14, fontWeight: '700' }}>レビューを書く →</Text>
+        </View>
       </Pressable>
     ),
   };
