@@ -68,9 +68,9 @@ function useRoadmapCard() {
           accessibilityLabel="ロードマップ。これからの予定を見る"
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
           {/* 帯いっぱいに、タイトルと矢印まで入った1枚絵（assets/roadmap-banner.jpg）を置く */}
-          {/* 横スクロールの中では % が定まらず縦に伸びるので、画面幅（帯の左右 24 を引く）から高さを決める */}
+          {/* 高さはレビューの帯と同じ 96 にそろえる（帯全体の高さを変えない）。横は画面幅から帯の左右 24 を引く（横スクロールの中では % が定まらず縦に伸びる） */}
           <Image source={require('../../assets/roadmap-banner.jpg')}
-            style={{ width: screenW - 48, height: Math.round((screenW - 48) * 586 / 1200), borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+            style={{ width: screenW - 48, height: 96, borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors />
         </Pressable>
         <RoadmapModal visible={open} onClose={() => setOpen(false)} />
       </>
