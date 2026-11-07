@@ -13,9 +13,10 @@
 // レビューのお願いの出し方は reviewAsk.js（ホームに重ねるカードと同じ記録）。
 // 気分を聞いて振り分けない。星の数を指定しない（Google は評価カードの前の質問を禁じている）。
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, Text, View } from 'react-native';
+import { Animated, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme, useThemeMode } from '../theme';
 import PageDots from './PageDots';
+import RoadmapModal from './RoadmapModal';
 import { reviewWrite } from '../reviewAsk';
 
 // Screen の内側の余白（ui.jsx の Screen の padding と同じ値）。帯を画面の端まで広げるために打ち消す
@@ -50,12 +51,36 @@ function useReviewCard() {
   };
 }
 
+// ロードマップの帯（2026-11-06 指示）。タップすると、これからの予定を重ねて出す（RoadmapModal。中身は src/roadmap.js）。常に出す。
+function useRoadmapCard() {
+  const t = useTheme();
+  const { width: screenW } = useWindowDimensions();
+  const [open, setOpen] = useState(false);
+  return {
+    id: 'roadmap',
+    node: (
+      <>
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button"
+          accessibilityLabel="ロードマップ。これからの予定を見る"
+          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          {/* 帯いっぱいに、タイトルと矢印まで入った1枚絵（assets/roadmap-banner.jpg）を置く */}
+          {/* 横スクロールの中では % が定まらず縦に伸びるので、画面幅（帯の左右 24 を引く）から高さを決める */}
+          <Image source={require('../../assets/roadmap-banner.jpg')}
+            style={{ width: screenW - 48, height: Math.round((screenW - 48) * 586 / 1200), borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        </Pressable>
+        <RoadmapModal visible={open} onClose={() => setOpen(false)} />
+      </>
+    ),
+  };
+}
+
 // ── 横にスライドする並び ──────────────────────────────────
 
 export default function SettingsCards() {
   const t = useTheme();
   const review = useReviewCard();
-  const cards = [review].filter(Boolean);
+  const roadmap = useRoadmapCard();
+  const cards = [review, roadmap].filter(Boolean);
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
   // 出す帯の顔ぶれが変わったら先頭に戻す（「あとで」で2枚目が消えたとき、スクロール位置だけが残って空白に見えないように）
@@ -83,7 +108,7 @@ export default function SettingsCards() {
           scrollEventThrottle={16}
         >
           {cards.map((c) => (
-            <View key={c.id} style={{ width, paddingHorizontal: 24 }}>{c.node}</View>
+            <View key={c.id} style={{ width, paddingHorizontal: 24, justifyContent: 'center' }}>{c.node}</View>
           ))}
         </Animated.ScrollView>
       ) : null}
