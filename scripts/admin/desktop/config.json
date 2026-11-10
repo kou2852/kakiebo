@@ -1,6 +1,5 @@
 {
-  "apiBase": "http://localhost:8790",
-  "clientId": "devclient",
-  "region": "ap-northeast-1",
-  "cognitoUrl": "http://localhost:8790/cognito"
+  "apiBase": "https://rwavqjyk7qv2r63bninvka5b7i0cpxjo.lambda-url.ap-northeast-1.on.aws",
+  "clientId": "4ekqe7rthjg5jlf3frhlhfdv4m",
+  "region": "ap-northeast-1"
 }

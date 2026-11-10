@@ -141,13 +141,7 @@ Resources:
           CURSOR_PARAM: !Ref CursorParam
       FunctionUrlConfig:
         AuthType: NONE # 検証は関数の中（Cognito のトークン）。トークンが無ければ AWS を読まずに 401
-        Cors:
-          AllowOrigins:
-            - app://admin
-            - https://admin.kurofukubo.invalid
-          AllowMethods: [GET, POST]
-          AllowHeaders: [authorization, content-type]
-          MaxAge: 600
+        # CORS は関数の中で返す（ここの設定は app://admin を受け付けない。api/src/handler.mjs）
       Policies:
         - Statement:
             - Effect: Allow

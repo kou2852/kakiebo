@@ -17,10 +17,25 @@ const reply = (statusCode, body) => ({
   body: JSON.stringify(body),
 });
 
-export async function handler(event, _ctx, deps = { verifyToken, route }) {
+// CORS はここで返す。関数 URL の CORS 設定は https/http の Origin しか受け付けず、Windows アプリの app://admin を書けない
+const ORIGINS = new Set(['app://admin', 'https://admin.kurofukubo.invalid']);
+
+export async function handler(event, ctx, deps = { verifyToken, route }) {
+  const origin = event.headers?.origin || '';
+  const res = await handle(event, ctx, deps);
+  res.headers = { ...res.headers, vary: 'Origin' };
+  if (ORIGINS.has(origin)) res.headers['access-control-allow-origin'] = origin;
+  return res;
+}
+
+async function handle(event, _ctx, deps) {
   const method = event.requestContext?.http?.method || 'GET';
   const path = event.rawPath || '/';
-  if (method === 'OPTIONS') return { statusCode: 204 }; // CORS は関数 URL の設定が返す
+  if (method === 'OPTIONS') {
+    return { statusCode: 204, headers: {
+      'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '600',
+    } };
+  }
   const auth = event.headers?.authorization || event.headers?.Authorization || '';
   const claims = await deps.verifyToken(auth.replace(/^Bearer\s+/i, ''));
   if (!claims) return reply(401, { error: 'ログインし直してください' });

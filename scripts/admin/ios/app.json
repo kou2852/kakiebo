@@ -13,6 +13,11 @@
       }
     },
     "owner": "pokupoku_x_x_x",
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "extra": {
+      "eas": {
+        "projectId": "7e979c34-6574-43e0-a3cb-2e73e057c819"
+      }
+    }
   }
 }

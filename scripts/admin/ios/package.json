@@ -5,8 +5,9 @@
   "main": "index.js",
   "scripts": {
     "bundle-ui": "node bundle-ui.mjs",
+    "eas-build-post-install": "npm run bundle-ui",
     "export": "npm run bundle-ui && expo export --platform ios",
-    "build:testflight": "npm run bundle-ui && eas build --platform ios --profile testflight",
+    "build:testflight": "eas build --platform ios --profile testflight",
     "submit:testflight": "eas submit --platform ios --profile testflight --latest"
   },
   "dependencies": {

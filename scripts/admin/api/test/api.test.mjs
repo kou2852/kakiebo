@@ -82,3 +82,16 @@ test('失敗の中身は返さない', async () => {
     assert.doesNotMatch(r.body, /arn:|123456789012/);
   } finally { console.error = orig; }
 });
+
+test('CORS: 許した Origin にだけ許可を返す（関数 URL の設定では app:// を書けないため関数で返す）', async () => {
+  const deps = { verifyToken: async () => null, route: async () => null };
+  const pre = await handler(ev('OPTIONS', '/api/stats', { headers: { origin: 'app://admin' } }), null, deps);
+  assert.equal(pre.statusCode, 204);
+  assert.equal(pre.headers['access-control-allow-origin'], 'app://admin');
+  assert.match(pre.headers['access-control-allow-headers'], /authorization/);
+  const ios = await handler(ev('GET', '/api/stats', { headers: { origin: 'https://admin.kurofukubo.invalid' } }), null, deps);
+  assert.equal(ios.statusCode, 401);
+  assert.equal(ios.headers['access-control-allow-origin'], 'https://admin.kurofukubo.invalid');
+  const evil = await handler(ev('OPTIONS', '/api/stats', { headers: { origin: 'https://evil.example' } }), null, deps);
+  assert.equal(evil.headers['access-control-allow-origin'], undefined);
+});
