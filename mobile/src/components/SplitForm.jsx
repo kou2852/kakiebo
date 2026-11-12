@@ -16,7 +16,7 @@ import AccountPicker from './AccountPicker';
 import { fa, fas, today, uid } from '../utils/format';
 import { selectable } from '../utils/hiddenAccounts';
 import {
-  carryLine, presetLineSplits, ratioRows, rowsToSplits, splitsToRows, tagRowsProblem,
+  carryLine, presetLineSplits, presetTagState, ratioRows, rowsToSplits, splitsToRows, tagRowsProblem,
 } from '../utils/journalTags';
 import TagSplitPicker from './TagSplitPicker';
 
@@ -47,8 +47,7 @@ export function presetToSplitForm(preset, date) {
     // プリセットのタグ。金額を決めていない行の複数タグは比率なので、入れた金額に合わせて分ける
     const ps = presetLineSplits(l);
     const fixed = Number(l.amount) > 0;
-    const tags = ps.length >= 2 && !fixed ? { tagRows: [], tagRatio: ps }
-      : { tagRows: ps.length === 1 ? [{ tagId: ps[0].tagId, amount: '' }] : ps.map((x) => ({ tagId: x.tagId, amount: String(x.amount) })) };
+    const tags = presetTagState(ps, fixed ? Number(l.amount) : 0);
     return {
       key: uid(), accountId: l.accountId, side: l.side,
       amount: fixed ? String(l.amount) : '', ...tags, orig: l,

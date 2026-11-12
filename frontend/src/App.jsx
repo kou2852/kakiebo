@@ -29,7 +29,6 @@ import TutorialMenu from './components/Onboarding/TutorialMenu';
 import WhatsNewModal from './components/Common/WhatsNewModal';
 import UpdatesOverlay from './components/Common/UpdatesOverlay';
 import IosPromoModal from './components/Common/IosPromoModal';
-import AndroidPromoModal from './components/Common/AndroidPromoModal';
 import FeedbackModal from './components/Common/FeedbackModal';
 import { AD_CONFIG } from './config/tiers';
 import { WEB_UPDATES } from './config/updates';
@@ -170,7 +169,6 @@ function AppShell({ devMode, guestMode, tier }) {
       <WhatsNewModal open={whatsNewOpen} onClose={closeWhatsNew} />
       <UpdatesOverlay open={updatesOverlayOpen} onClose={closeUpdatesOverlay} onList={() => { closeUpdatesOverlay(); setWhatsNewOpen(true); }} />
       <IosPromoModal guestMode={guestMode} blocked={devMode || !!tourId || feedbackOpen || whatsNewOpen || updatesOverlayOpen} />
-      <AndroidPromoModal guestMode={guestMode} blocked={devMode || !!tourId || feedbackOpen || whatsNewOpen || updatesOverlayOpen} />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <button
         className="journal-fab"

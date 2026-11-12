@@ -78,6 +78,7 @@ report/           Discord 定時レポート（別スタック）。collect.mjs 
 - **人** = ブラウザ（端末）ごとに1回だけ送る / **回** = 毎回送る
 - ウェブ: `app_open` `app_first` `auth_view` `guest_start` `guest_first` `guest_return` `journal_added` `first_journal` `registered` `retain_d1/d7/d30` `tour_*` ほか
 - モバイルアプリ（新しく入れた端末だけ。`mobile/src/store/TrackSync.jsx`）: `m_onboard_done` `m_opening` `m_card_set` `m_first_journal` `m_tag_alloc` `m_intro_tour` `m_retain_d7` `m_retain_d30`
+- 友だちに紹介（全端末。2026-11-09〜）: アプリ `m_share_open` `m_share_sent`、ウェブ `share_open` `share_sent`。Android の `m_share_sent` は共有シートを閉じただけでも送られる
 - 継続は端末の localStorage に初回利用日だけを持ち、「N日以上たって戻った」という事実だけを送る。個人を追跡できる識別子は送らない。`kk_noanalytics=1` のブラウザは何も送らない。
 - 計測導入の直後（ウェブ 2026-08-02、アプリ 2026-10-16）は、既存の利用者の分が新規として上乗せされる。
 

@@ -11,7 +11,7 @@ import AccountPicker from './AccountPicker';
 import { today, uid } from '../utils/format';
 import { selectable } from '../utils/hiddenAccounts';
 import {
-  carryLine, presetLineSplits, ratioRows, rowsToSplits, sameTagRows, scalePresetSplits, splitsToRows, tagRowsProblem,
+  carryLine, presetLineSplits, presetTagState, ratioRows, rowsToSplits, sameTagRows, splitsToRows, tagRowsProblem,
 } from '../utils/journalTags';
 import TagSplitPicker from './TagSplitPicker';
 import { useTour, useTourTarget } from '../store/TourProvider';
@@ -95,10 +95,7 @@ export default function JournalForm({ initial, date, onSubmit, submitLabel = '�
     // プリセットのタグ。1つなら全額に付ける。2つ以上は、金額を決めてあればその額、都度入力なら比率として持つ
     const fromD = presetLineSplits(d);
     const tagSrc = fromD.length ? fromD : presetLineSplits(c);
-    const tagPatch = !tagSrc.length ? {}
-      : tagSrc.length === 1 ? { tagRows: [{ tagId: tagSrc[0].tagId, amount: '' }], tagRatio: null }
-        : fixed > 0 ? { tagRows: scalePresetSplits(tagSrc, fixed, fixed).map((x) => ({ tagId: x.tagId, amount: String(x.amount) })), tagRatio: null }
-          : { tagRows: [], tagRatio: tagSrc };
+    const tagPatch = !tagSrc.length ? {} : presetTagState(tagSrc, fixed);
     // 種別は科目の組み合わせから決める。プリセットの type は支出か収入しか持たず、
     // 振替（現金引き出し＝現金 ← 普通預金）を支出として開くと、借方の候補に現金が無く先頭の食費に化けていた
     const typeOf = (id) => accounts.find((a) => a.id === id)?.type;

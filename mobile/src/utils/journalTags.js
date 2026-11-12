@@ -93,6 +93,26 @@ export function storeLineTags(out, splits, amount) {
   return out;
 }
 
+/**
+ * プリセットの行に、タグ欄の行を載せる（2026-11-11）。
+ * プリセットは金額が0（都度入力）でもよいので、rowsToSplits は使えない（金額0だと何も残らない）。
+ *   ・1つだけで金額が空 … 行の tagId（記帳では全額に付く。presetLineSplits が読む）
+ *   ・それ以外 … 入れた金額のまま splits。金額を決めていないプリセットでは比率として使われる（scalePresetSplits）
+ * @param {object} out 行（書き換えて返す）
+ */
+export function storePresetTags(out, rows) {
+  delete out.tagId;
+  delete out.splits;
+  const list = (rows || []).filter((r) => r.tagId);
+  if (!list.length) return out;
+  if (list.length === 1 && String(list[0].amount ?? '') === '') out.tagId = list[0].tagId;
+  else {
+    const splits = list.map((r) => ({ tagId: r.tagId, amount: yenOf(r.amount) })).filter((s) => s.amount > 0);
+    if (splits.length) out.splits = splits;
+  }
+  return out;
+}
+
 // ── 記帳画面のタグ欄 ─────────────────────────────────────
 //
 // タグ欄は「行」の並び: [{ tagId, amount }]。amount は入力中の文字列。
@@ -123,6 +143,23 @@ export function splitsToRows(line) {
     return sp.map((s) => ({ tagId: s.tagId, amount: String(s.amount) }));
   }
   return line?.tagId ? [{ tagId: line.tagId, amount: '' }] : [];
+}
+
+/**
+ * プリセットの行のタグから、記帳画面のタグ欄の初期値を作る（JournalForm・SplitForm 共通。2026-11-11）。
+ *   ・金額を決めてあるプリセット … 付けた金額のまま。全額に付く1つだけなら金額を出さない
+ *     （⚠ 以前は1つなら必ず全額にしていたため、「1000のうち300だけ」のタグが全額に化けていた。ウェブは300のまま）
+ *   ・金額を決めていないプリセット … 1つなら全額。2つ以上は比率（tagRatio）として持ち、入れた金額で分ける
+ * @returns {{tagRows: {tagId:string, amount:string}[], tagRatio: object[]|null}}
+ */
+export function presetTagState(ps, fixed) {
+  if (!ps?.length) return { tagRows: [], tagRatio: null };
+  if (!(fixed > 0)) {
+    return ps.length === 1 ? { tagRows: [{ tagId: ps[0].tagId, amount: '' }], tagRatio: null } : { tagRows: [], tagRatio: ps };
+  }
+  const sp = scalePresetSplits(ps, fixed, fixed);
+  if (sp.length === 1 && sp[0].amount === fixed) return { tagRows: [{ tagId: sp[0].tagId, amount: '' }], tagRatio: null };
+  return { tagRows: sp.map((x) => ({ tagId: x.tagId, amount: String(x.amount) })), tagRatio: null };
 }
 
 /** 金額を決めていないプリセットのタグ（比率）を、入れた金額に合わせたタグ欄の行にする。 */

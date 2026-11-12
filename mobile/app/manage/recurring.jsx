@@ -6,6 +6,7 @@ import { Button, Card, ChipRow, Empty, Field, Input, Screen, sep } from '../../s
 import ReorderList, { ReorderToggle } from '../../src/components/ReorderList';
 import { setListOrder } from '../../src/store/listOrder';
 import DateField from '../../src/components/DateField';
+import AccountPicker from '../../src/components/AccountPicker';
 import { fa, today, uid } from '../../src/utils/format';
 import { dueRecurring, generateRecurring, nextAhead, skipNext } from '../../src/utils/autoGen';
 import SwipeRow from '../../src/components/SwipeRow';
@@ -24,6 +25,7 @@ const FREQ = [
 const TYPES = [
   { value: 'out', label: '支出', dr: ['expense'], cr: ['asset', 'liability'] },
   { value: 'in', label: '収入', dr: ['asset'], cr: ['income'] },
+  { value: 'mv', label: '振替', dr: ['asset', 'liability'], cr: ['asset', 'liability'] },
 ];
 
 export default function Recurring() {
@@ -33,14 +35,20 @@ export default function Recurring() {
   const tour = useTour();
   const t = useTheme();
   const toast = useToast();
-  const { recurring, journals, accounts, tags, save, del, setAll } = useData();
+  const { recurring, journals, accounts, tags, wallets, save, del, setAll } = useData();
   const [sorting, setSorting] = useState(false);
   const [editing, setEditing] = useState(null);
 
   const due = useMemo(() => dueRecurring(recurring, journals), [recurring, journals]);
   const name = (id) => accounts.find((a) => a.id === id)?.name || '?';
-  const opts = (types) => selectable(accounts, [editing?.drId, editing?.crId])
-    .filter((a) => types.includes(a.type)).map((a) => ({ value: a.id, label: a.name }));
+  // 科目の候補と初期値は記帳画面（JournalForm）と同じ決め方にする
+  const typeOf = (id) => accounts.find((a) => a.id === id)?.type;
+  const spec = TYPES.find((x) => x.value === editing?.type) || TYPES[0];
+  const drOpts = selectable(accounts, [editing?.drId]).filter((a) => spec.dr.includes(a.type));
+  const crOpts = selectable(accounts, [editing?.crId]).filter((a) => spec.cr.includes(a.type));
+  const firstWallet = (o) => (wallets || []).map((w) => w.accountId).find((id) => o.some((x) => x.id === id));
+  const dr = drOpts.some((o) => o.id === editing?.drId) ? editing.drId : (firstWallet(drOpts) || drOpts[0]?.id);
+  const cr = crOpts.some((o) => o.id === editing?.crId) ? editing.crId : (firstWallet(crOpts) || crOpts[0]?.id);
 
   // 期日が来た分をまとめて記帳する。Web 版の autoGen をそのまま使う。
   const generate = async () => {
@@ -95,8 +103,7 @@ export default function Recurring() {
 
   const startNew = () => setEditing({
     name: '', desc: '', type: 'out', frequency: 'monthly', nextDate: today(), amount: '', multi: false, tagRows: [],
-    drId: accounts.find((a) => a.type === 'expense' && !a.hidden)?.id || '',
-    crId: accounts.find((a) => a.type === 'asset' && !a.hidden)?.id || '',
+    drId: '', crId: '',
   });
 
   // ⚠ 借方・貸方が2行以上の定期取引（ウェブで作ったものを含む）は、必ず明細の形で開く。
@@ -113,13 +120,13 @@ export default function Recurring() {
     }
     const dr = drs[0];
     const cr = crs[0];
-    const drType = accounts.find((a) => a.id === dr?.accountId)?.type;
     // タグは借方・貸方のどちらに付いていても同じ意味。別々のタグが付いている行は、この形では直せないのでそのまま引き継ぐ
     const dRows = splitsToRows(dr);
     const cRows = splitsToRows(cr);
     setEditing({
       id: r.id, name: r.name, desc: r.desc || '',
-      type: drType === 'expense' ? 'out' : 'in',
+      // 種別は科目の組み合わせから決める（振替の定期取引を支出で開くと科目が候補に無く消えて見えた）
+      type: TYPES.find((x) => x.dr.includes(typeOf(dr?.accountId)) && x.cr.includes(typeOf(cr?.accountId)))?.value || 'out',
       frequency: r.frequency || 'monthly', nextDate: r.nextDate || today(),
       amount: String(dr?.amount || ''), drId: dr?.accountId || '', crId: cr?.accountId || '',
       multi: false, tagRows: dRows.length ? dRows : cRows, tagLocked: !sameTagRows(dRows, cRows),
@@ -136,14 +143,14 @@ export default function Recurring() {
       if (!e.tagLocked) { delete out.tagId; if (splits.length) out.splits = splits; else delete out.splits; }
       return out;
     };
-    const split = toSplitForm({ date: e.nextDate, desc: e.desc, lines: [mk('dr', e.drId), mk('cr', e.crId)] });
+    const split = toSplitForm({ date: e.nextDate, desc: e.desc, lines: [mk('dr', dr || ''), mk('cr', cr || '')] });
     return { ...e, multi: true, split: { ...split, lines: split.lines.map((l) => ({ ...l, amount: n > 0 ? String(n) : '' })) } };
   });
 
   const commit = () => {
     const n = num(editing.amount);
     const nm = editing.name.trim();
-    if (!nm || !n || !editing.drId || !editing.crId) return;
+    if (!nm || !n || !dr || !cr || dr === cr) return;
     if (!editing.tagLocked && tagRowsProblem(editing.tagRows)) return;
     const splits = rowsToSplits(editing.tagRows, n);
     // ⚠ 元の定期取引の項目を引き継ぐ。以前は行を作り直していたため、ウェブで付けたタグが
@@ -158,7 +165,7 @@ export default function Recurring() {
       // 日付そのものが次回予定。day は Web 版が月次の日付保持に使うので合わせて持つ。
       day: Number(editing.nextDate.slice(8, 10)),
       nextDate: editing.nextDate,
-      lines: [['dr', editing.drId], ['cr', editing.crId]].map(([side, accountId]) => {
+      lines: [['dr', dr], ['cr', cr]].map(([side, accountId]) => {
         const out = carryLine(prevLine(side), { accountId, side, amount: n });
         // タグは借方・貸方の両方の行に付ける（二重には数えない）。別々のタグが付いていた行は触らない
         return editing.tagLocked ? out : storeLineTags(out, splits, n);
@@ -226,35 +233,41 @@ export default function Recurring() {
       );
     }
 
-    const spec = TYPES.find((x) => x.value === editing.type);
+    // 並びと見た目は記帳画面（JournalForm）に合わせる。名称・頻度は明細の形と同じく先頭のカード
     return (
       <Screen>
         <Card title={editing.id ? '定期取引を編集' : '定期取引を追加'}>
           <Field label="名称">
             <Input value={editing.name} onChangeText={set('name')} placeholder="例: 家賃" />
           </Field>
-          <Field label="金額">
-            <Input value={String(editing.amount)} onChangeText={set('amount')} keyboardType="number-pad"
-              style={{ fontSize: 22, fontWeight: '700', textAlign: 'right' }} />
-          </Field>
           <Field label="頻度">
             <ChipRow options={FREQ} value={editing.frequency} onChange={set('frequency')} />
+          </Field>
+        </Card>
+        {nextCard}
+        <Card>
+          <ChipRow options={TYPES.map(({ value, label }) => ({ value, label }))} value={editing.type} onChange={set('type')} />
+          <Field label="金額">
+            <Input value={String(editing.amount)} onChangeText={set('amount')} keyboardType="number-pad" placeholder="0"
+              style={{ fontSize: 28, fontWeight: '800', textAlign: 'right' }} />
           </Field>
           <Field label="次回の予定日">
             <DateField value={editing.nextDate} onChangeText={set('nextDate')} />
           </Field>
           <Field label="摘要（任意・空なら名称を使う）">
-            <Input value={editing.desc} onChangeText={set('desc')} />
-          </Field>
-          <Field label="種別">
-            <ChipRow options={TYPES.map(({ value, label }) => ({ value, label }))} value={editing.type} onChange={set('type')} />
+            <Input value={editing.desc} onChangeText={set('desc')} placeholder="コンビニ など" />
           </Field>
         </Card>
-        <Card title={editing.type === 'in' ? '入金先' : '費目'}>
-          <ChipRow options={opts(spec.dr)} value={editing.drId} onChange={set('drId')} />
-        </Card>
-        <Card title={editing.type === 'in' ? '収入元' : '支払方法'}>
-          <ChipRow options={opts(spec.cr)} value={editing.crId} onChange={set('crId')} />
+        <Card title="科目" style={{ paddingVertical: 4 }}>
+          <AccountPicker
+            label={editing.type === 'in' ? '入金先' : editing.type === 'out' ? '費目' : '振替先（入る側）'}
+            accounts={drOpts} value={dr} onChange={set('drId')} wallets={wallets}
+          />
+          <View style={{ height: 1, backgroundColor: t.bd }} />
+          <AccountPicker
+            label={editing.type === 'in' ? '収入元' : editing.type === 'out' ? '支払方法' : '振替元（出る側）'}
+            accounts={crOpts} value={cr} onChange={set('crId')} wallets={wallets}
+          />
         </Card>
         {editing.tagLocked ? (
           <Card title="タグ">
@@ -268,9 +281,8 @@ export default function Recurring() {
           </Card>
         ) : null}
         <Button label="明細を分ける（複数の科目・タグの分割へ）" variant="ghost" onPress={toMulti} />
-        {nextCard}
         <View ref={saveRef} collapsable={false}>
-          <Button label="保存" onPress={() => { commit(); tour?.saved('recurring'); }} disabled={!editing.name.trim() || !editing.amount || (!editing.tagLocked && !!tagRowsProblem(editing.tagRows))} />
+          <Button label="保存" onPress={() => { commit(); tour?.saved('recurring'); }} disabled={!editing.name.trim() || !num(editing.amount) || !dr || !cr || dr === cr || (!editing.tagLocked && !!tagRowsProblem(editing.tagRows))} />
         </View>
         <Button label="キャンセル" variant="ghost" onPress={() => setEditing(null)} />
       </Screen>

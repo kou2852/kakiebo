@@ -5,6 +5,7 @@ import { useUI } from '../../contexts/UIContext';
 import { useToast } from '../Common/Toast';
 import { HIDEABLE_NAV } from '../../config/nav';
 import { track } from '../../utils/track';
+import { shareApp } from '../../utils/share';
 import EncryptionPanel from './EncryptionPanel';
 import EncryptedImportModal from './EncryptedImportModal';
 import ReconcileModal from './ReconcileModal';
@@ -40,6 +41,10 @@ export default function SettingsPage() {
       toast('削除に失敗しました: ' + (err.message || ''));
       setDeleting(false);
     }
+  };
+
+  const handleShare = async () => {
+    if ((await shareApp()) === 'copied') toast('紹介文とリンクをコピーしました');
   };
 
   const download = (obj, name) => {
@@ -118,6 +123,15 @@ export default function SettingsPage() {
   return (
     <div style={{ maxWidth: 640 }}>
       <div className="pg-header"><div className="pg-title">設定</div><div className="pg-sub">表示メニューの調整やデータのバックアップ・移行ができます</div></div>
+
+      {/* 友だちに紹介（2026-11-09）。アプリ名と LP のリンクを送る。モバイル版は設定の帯 */}
+      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bd)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+        <h3 style={{ fontSize: 14, marginBottom: 6 }}>友だちに紹介</h3>
+        <p style={{ color: 'var(--tx3)', fontSize: 12, marginBottom: 12 }}>
+          気に入ったら友だちにも。アプリ名と紹介ページのリンクを送ります。
+        </p>
+        <button className="btn btn-p" onClick={handleShare}>紹介リンクを送る</button>
+      </div>
 
       {/* 実査。手入力の漏れで帳簿がずれるのを、実残高との突合で吸収する */}
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bd)', borderRadius: 10, padding: 18, marginBottom: 16 }}>

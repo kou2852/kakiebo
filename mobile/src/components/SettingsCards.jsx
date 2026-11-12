@@ -16,8 +16,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme, useThemeMode } from '../theme';
 import PageDots from './PageDots';
+import { Ionicons } from '@expo/vector-icons';
 import RoadmapModal from './RoadmapModal';
 import { reviewWrite } from '../reviewAsk';
+import { shareApp } from '../share';
 
 // Screen の内側の余白（ui.jsx の Screen の padding と同じ値）。帯を画面の端まで広げるために打ち消す
 const SCREEN_PAD = 13;
@@ -78,13 +80,38 @@ function useRoadmapCard() {
   };
 }
 
+// 友だちに紹介する帯（2026-11-09 指示）。タップすると共有シートを開き、アプリ名と LP のリンクを送る（src/share.js）。常に出す。
+// 形はレビューの帯と同じ（絵と一言）。絵はアイコンだとレビューの帯と見分けがつかないので、テーマの色の地に人の印にする
+function useShareCard() {
+  const t = useTheme();
+  return {
+    id: 'share',
+    node: (
+      <Pressable onPress={shareApp} accessibilityRole="button"
+        accessibilityLabel="気に入ったら友だちにも。紹介リンクを送る。タップで共有の画面を開く"
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 18, opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: t.ac, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="people" size={50} color={t.acTx} />
+        </View>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={{ color: t.tx, fontSize: 19, fontWeight: '800', lineHeight: 28 }}>
+            {'気に入ったら\n友だちにも。'}
+          </Text>
+          <Text style={{ color: t.ac, fontSize: 14, fontWeight: '700' }}>紹介リンクを送る →</Text>
+        </View>
+      </Pressable>
+    ),
+  };
+}
+
 // ── 横にスライドする並び ──────────────────────────────────
 
 export default function SettingsCards() {
   const t = useTheme();
   const review = useReviewCard();
   const roadmap = useRoadmapCard();
-  const cards = [review, roadmap].filter(Boolean);
+  const share = useShareCard();
+  const cards = [review, roadmap, share].filter(Boolean);
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
   // 出す帯の顔ぶれが変わったら先頭に戻す（「あとで」で2枚目が消えたとき、スクロール位置だけが残って空白に見えないように）

@@ -39,7 +39,7 @@ export const IOS_APP = {
 const [, m, d] = IOS_APP.releaseOn.split('-');
 export const IOS_RELEASE_LABEL = `${Number(m)}月${Number(d)}日`;
 
-// Androidアプリの公開状態。アプリ内の告知（AndroidPromoModal・更新情報）はここを見る。
+// Androidアプリの公開状態。アプリ内の告知（更新情報）はここを見る。
 // ⚠ date は実際に公開した日。更新情報の id になり、既読管理（kk_update_seen）のキーになる。あとから書き換えない。
 export const ANDROID_APP = {
   live: true,

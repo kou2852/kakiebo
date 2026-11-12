@@ -2,7 +2,8 @@
 //
 // 見たいのは carryLine: アプリで編集して保存しても、ウェブで付けた複数タグの配分が消えないこと。
 import {
-  carryLine, journalHasTag, ratioRows, retagJournal, rowsToSplits, sameTagRows, splitsToRows, tagRowsProblem,
+  carryLine, journalHasTag, presetLineSplits, ratioRows, retagJournal, rowsToSplits, sameTagRows, scalePresetSplits,
+  splitsToRows, storePresetTags, presetTagState, tagRowsProblem,
 } from './journalTags.js';
 import { computeTagBalances } from './bookkeeping.js';
 
@@ -127,6 +128,31 @@ console.log('\nタグの付け替え（retagJournal）');
   ok(retagJournal(old, 't1', null).tagId === undefined, '旧形式のタグも外せる');
 
   ok(journalHasTag(j, 't1') && !journalHasTag(j, 't2') && journalHasTag(old, 't1'), 'journalHasTag');
+}
+
+console.log('プリセットのタグ');
+{
+  const one = storePresetTags({ accountId: 'e01', side: 'dr', amount: 0, splits: [{ tagId: 'x', amount: 5 }] }, [{ tagId: 't1', amount: '' }]);
+  ok(one.tagId === 't1' && !one.splits, '1つで金額が空なら tagId（古い splits は消す）');
+  ok(presetLineSplits(one).length === 1 && splitsToRows(one)[0].amount === '', '読み戻すと全額の1つ');
+
+  const ratio = storePresetTags({ side: 'dr', amount: 0 }, [{ tagId: 't1', amount: '70' }, { tagId: 't2', amount: '30' }]);
+  ok(sum(ratio.splits) === 100 && !ratio.tagId, '金額0でも複数タグを残す');
+  const used = scalePresetSplits(presetLineSplits(ratio), 0, 1500);
+  ok(used[0].amount === 1050 && used[1].amount === 450, '都度入力のときは比率で分ける');
+
+  const fixed = storePresetTags({ side: 'dr', amount: 1000 }, [{ tagId: 't1', amount: '600' }, { tagId: 't2', amount: '400' }]);
+  ok(splitsToRows(fixed).map((r) => r.amount).join() === '600,400', '金額を決めたプリセットは金額のまま');
+
+  // 記帳画面に開いたとき（JournalForm・SplitForm）
+  const part = presetTagState(presetLineSplits(storePresetTags({ amount: 1000 }, [{ tagId: 't1', amount: '300' }])), 1000);
+  ok(part.tagRows[0].amount === '300', '金額を決めたプリセットの一部だけのタグは、その金額のまま開く');
+  ok(presetTagState([{ tagId: 't1', amount: 1000 }], 1000).tagRows[0].amount === '', '全額の1つは金額を出さない');
+  ok(presetTagState(presetLineSplits(ratio), 0).tagRatio?.length === 2, '金額を決めていない複数タグは比率で開く');
+  ok(presetTagState([{ tagId: 't1', amount: 300 }], 0).tagRows[0].amount === '', '金額を決めていない1つは全額');
+
+  const none = storePresetTags({ side: 'dr', amount: 1000, tagId: 't9' }, []);
+  ok(!none.tagId && !none.splits, 'タグを外せる');
 }
 
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');

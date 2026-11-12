@@ -90,3 +90,31 @@
     });
   });
 })();
+
+// アプリ・ウェブ版の「友だちに紹介」から来た人（utm_source=app_share。2026-11-09〜。mobile/src/share.js）。
+// ストアのバッジのリンクを紹介用に差し替え、入れた人数を LP のヒーロー（ct=lp_hero）と分けて数える。
+//   App Store: キャンペーンの ct=app_share（App Store Connect のアプリ参照元。5人未満は表示されない）
+//   Google Play: referrer の utm_source=app_share（Play Console のユーザー獲得）
+// GA4 の流入元は URL の utm_* でそのまま入るので、ここでは触らない。GA を読まない自己除外のときも差し替える。
+(function () {
+  try {
+    var qs = new URLSearchParams(location.search);
+    if (qs.get('utm_source') !== 'app_share') return;
+    var from = qs.get('utm_content') || ''; // 送った人の端末（ios / android / web）
+    [].forEach.call(document.querySelectorAll('a[href]'), function (a) {
+      var u;
+      if (a.hostname === 'apps.apple.com') {
+        u = new URL(a.href);
+        u.searchParams.set('pt', '129215161');
+        u.searchParams.set('ct', 'app_share');
+        u.searchParams.set('mt', '8');
+        a.href = u.toString();
+      } else if (a.hostname === 'play.google.com') {
+        u = new URL(a.href);
+        u.searchParams.set('referrer', 'utm_source=app_share&utm_medium=referral&utm_campaign=friend_share' +
+          (from ? '&utm_content=' + encodeURIComponent(from) : ''));
+        a.href = u.toString();
+      }
+    });
+  } catch (e) { /* 差し替えられなくても元のリンクのまま */ }
+})();

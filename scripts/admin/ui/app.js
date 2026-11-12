@@ -44,7 +44,12 @@ const EV_MAP = {
   m_tag_alloc:     {g:'アプリ',  ja:'タグ配分を設定',         u:'人'},
   m_intro_tour:    {g:'アプリ',  ja:'ホームの案内でツアーを選択', u:'人'},
   m_retain_d7:     {g:'アプリ',  ja:'7日後に再訪',            u:'人'},
-  m_retain_d30:    {g:'アプリ',  ja:'30日後に再訪',           u:'人'}
+  m_retain_d30:    {g:'アプリ',  ja:'30日後に再訪',           u:'人'},
+  // 友だちに紹介（2026-11-09〜。mobile/src/share.js・frontend/src/utils/share.js）。全端末・端末ごとに1回
+  m_share_open:    {g:'紹介',    ja:'紹介を開いた（アプリ）', u:'人'},
+  m_share_sent:    {g:'紹介',    ja:'紹介を送った（アプリ）', u:'人'},
+  share_open:      {g:'紹介',    ja:'紹介を開いた（ウェブ）', u:'人'},
+  share_sent:      {g:'紹介',    ja:'紹介を送った（ウェブ）', u:'人'}
 };
 function evInfo(name){
   if(EV_MAP[name]) return EV_MAP[name];
@@ -58,7 +63,7 @@ function evInfo(name){
   }
   return {g:'その他', ja:name, u:'回'};
 }
-const GROUPS = ['獲得','ツアー','アプリ','継続','アンケート','その他'];
+const GROUPS = ['獲得','ツアー','アプリ','紹介','継続','アンケート','その他'];
 // ⚠ iOS Safari は「Web」に入る。ここでいう iOSアプリ は App Store 版のこと。
 const PF_JA = {ios:'iPhoneアプリ', android:'Androidアプリ', web:'ブラウザ', unknown:'不明（UA未記録）', other:'その他'};
 
