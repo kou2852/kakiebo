@@ -19,7 +19,7 @@ import { isMultiPreset } from './SplitForm';
 
 const TYPES = [
   { value: 'out', label: '支出', dr: ['expense'], cr: ['asset', 'liability'] },
-  { value: 'in', label: '収入', dr: ['asset'], cr: ['income'] },
+  { value: 'in', label: '収入', dr: ['asset'], cr: ['income', 'equity'] }, // 純資産: よそからの入金（元入金など）を収入にせず入れる
   { value: 'mv', label: '振替', dr: ['asset', 'liability'], cr: ['asset', 'liability'] },
 ];
 

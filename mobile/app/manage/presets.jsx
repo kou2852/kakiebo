@@ -26,7 +26,7 @@ import { useToast } from '../../src/store/ToastProvider';
 // type は支出か収入しか持たない（ウェブ版・ホーム画面のショートカットが読む）ので、振替は支出として保存する。
 const TYPES = [
   { value: 'out', label: '支出', dr: ['expense'], cr: ['asset', 'liability'] },
-  { value: 'in', label: '収入', dr: ['asset'], cr: ['income'] },
+  { value: 'in', label: '収入', dr: ['asset'], cr: ['income', 'equity'] }, // 純資産: よそからの入金（元入金など）を収入にせず入れる
   { value: 'mv', label: '振替', dr: ['asset', 'liability'], cr: ['asset', 'liability'] },
 ];
 
