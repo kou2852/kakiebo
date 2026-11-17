@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { trackOnce } from '../../utils/track';
+import { GuestRestoreNotice } from '../Common/GuestMove';
 
 // 紹介サイトへの導線。検索から素のURL(app.kurofukubo.com/)に来ると、いきなりログイン画面が出て
 // 「何のサービスか」を確かめる手段が無かった。どこを押されたか分けて測れるよう utm_content を変える。
@@ -114,6 +115,7 @@ export default function AuthPage() {
         background: 'var(--bg2)', border: '1px solid var(--bd)', borderRadius: 16,
         padding: 32, width: '100%', maxWidth: 380, boxShadow: 'var(--csh)',
       }}>
+        <GuestRestoreNotice />
         <a href={lpUrl('logo')} style={{ textDecoration: 'none', display: 'block' }}
           title="kurofukubo とは？ サービス紹介へ">
           <h1 style={{

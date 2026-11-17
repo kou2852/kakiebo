@@ -11,8 +11,8 @@ const KEY_LIVE = 'kk_ios_promo';
 
 // 実機のスクリーンショット（App Store に出したものと同じ）。public/ 配下。
 const SHOTS = [
-  { src: '/ios-dashboard.webp', alt: 'iPhoneアプリのダッシュボード。純資産と今月の収支、支出内訳が表示されている' },
-  { src: '/ios-entry.webp', alt: 'iPhoneアプリの記帳画面。レシートを撮って記帳する導線がある' },
+  { src: `${import.meta.env.BASE_URL}ios-dashboard.webp`, alt: 'iPhoneアプリのダッシュボード。純資産と今月の収支、支出内訳が表示されている' },
+  { src: `${import.meta.env.BASE_URL}ios-entry.webp`, alt: 'iPhoneアプリの記帳画面。レシートを撮って記帳する導線がある' },
 ];
 
 // iPhoneアプリの案内。このブラウザで1回だけ出す。

@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>running</title>
+<h1>register-lab（登録まわりの3つの修正）</h1>
+<p>app 役（app.kk.localhost）で開く。API は偽物（メモリ上・新規アカウント）。実物の guestHandoff.js・guestBridge.js・crypto.js・cryptoStore.js・dekStore.js を使う。</p>
+<ul>
+  <li><a href="?case=local">(a) このホストの暗号化ゲスト → 登録相当</a>（端末の鍵があれば自動で移行、なければパスフレーズ）</li>
+  <li><a href="?case=lp">(b) kurofukubo.com/app/ のゲスト → 登録相当</a>（暗号化ならパスフレーズ）</li>
+  <li><a href="?case=lp&amp;mode=lpchange">(c) read のあとに LP 側で記帳 → clear されない</a></li>
+  <li><a href="?case=lp&amp;mode=partial">(d) 偽の API が一部しか保存しない → clear されない</a></li>
+</ul>
+<form id="pass" hidden><input id="pw" type="password" placeholder="パスフレーズ（lab-pass-123）"> <button>引き継ぐ</button> <span id="err"></span></form>
+<pre id="result">実行中…</pre>
+<script type="module" src="/register-lab.js"></script>

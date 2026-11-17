@@ -1,6 +1,10 @@
 import Modal from '../Common/Modal';
+import { useData } from '../../contexts/DataContext';
 
 // 「はじめかた」のチュートリアル選択メニュー（A〜F）。
+// ゲスト専用ビルドでは、まだ暗号化していないゲストに暗号化を出さない（SettingsPage と同じ条件）
+const GUEST_ONLY = import.meta.env.VITE_GUEST_ONLY === '1';
+
 const CATALOG = [
   { cat: 'はじめる', items: [
     { id: 'firstRun', name: 'はじめてのツアー', desc: '口座登録→記帳→純資産まで30秒で体験' },
@@ -35,6 +39,8 @@ const CATALOG = [
 ];
 
 export default function TutorialMenu({ open, onClose, onStart }) {
+  const { encEnabled } = useData();
+  const catalog = GUEST_ONLY && !encEnabled ? CATALOG.filter((g) => !g.items.some((i) => i.id === 'e2e')) : CATALOG;
   return (
     <Modal open={open} onClose={onClose} title="はじめかた — チュートリアル"
       footer={<button className="btn btn-g" onClick={onClose}>閉じる</button>}>
@@ -42,7 +48,7 @@ export default function TutorialMenu({ open, onClose, onStart }) {
         やりたいことから選んで、実画面を触りながら覚えられます。
       </p>
       <div style={{ display: 'grid', gap: 16 }}>
-        {CATALOG.map((g) => (
+        {catalog.map((g) => (
           <div key={g.cat}>
             <div style={{ fontSize: 11, letterSpacing: '.08em', color: 'var(--tx3)', fontWeight: 800, marginBottom: 8 }}>{g.cat}</div>
             <div style={{ display: 'grid', gap: 8 }}>

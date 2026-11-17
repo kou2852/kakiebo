@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>move-lab</title>
+<h1>move-lab（引っ越しと控えの確認用）</h1>
+<p>開いたホストの localStorage だけを触る。</p>
+<ul>
+  <li><a href="?do=age&amp;days=31">記録の時刻を31日前にする</a>（kk.localhost では「受け取り済み」、app.kk.localhost では「控え」の記録）</li>
+  <li><a href="?do=age&amp;days=29">記録の時刻を29日前にする</a></li>
+  <li><a href="?do=veteran">初回の案内を見終えた既存の利用者の状態にする</a>（app 役で。テーマは目印として dark）</li>
+  <li><a href="?do=dropbook">このホストの localStorage を全部消す</a>（kk.localhost で「端末の不具合・データ消去で引っ越し先の帳簿が消えた」をまねる）</li>
+</ul>
+<pre id="result"></pre>
+<script type="module" src="/move-lab.js"></script>

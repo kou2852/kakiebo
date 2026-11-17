@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { useAuth } from './AuthContext';
+import { useAuth, applyCarriedSettings } from './AuthContext';
 import * as api from '../api/client';
 import { rollbackNextDate } from '../utils/autoGen';
 import { hasEncryption, loadEncrypted, saveEncrypted, enableEncryption as csEnable, unlockLocal, recoverLocal, changeLocalPassphrase, disableEncryption as csDisable } from '../utils/cryptoStore';
@@ -8,6 +8,9 @@ import { readBundle, writeBundle, readCipher, clearEncryption } from '../utils/c
 import { saveDek, loadDek, clearDek } from '../utils/dekStore';
 import { track, trackOnce } from '../utils/track';
 import { DEFAULT_ACCOUNTS, DEFAULT_PRESETS, planGuestMigration } from '../utils/guestMigration';
+import { LP_PENDING_KEY, runGuestHandoff, openGuestBridge, localEncDecision, runLocalEncCarry } from '../utils/guestHandoff';
+
+const GUEST_BRIDGE_URL = import.meta.env.VITE_GUEST_BRIDGE_URL || 'https://kurofukubo.com/app/guest-bridge.html';
 import { nextCode } from '../utils/accountCode';
 
 const DataContext = createContext(null);
@@ -94,6 +97,9 @@ export function DataProvider({ children }) {
   const encRev = useRef(0);
   // 暗号化データが他端末と競合し、サーバーへ保存できていない状態
   const [encConflict, setEncConflict] = useState(false);
+  // ゲストの暗号化帳簿の引き継ぎ待ち。ログイン後にパスフレーズを聞く（Common/GuestCarryUnlock.jsx）。
+  // 'local' = このホストの暗号化ゲスト（端末の鍵で読めなかった） / 'lp' = kurofukubo.com/app/ の暗号化ゲスト（暗号文は LP 側に置いたまま）
+  const [guestCarry, setGuestCarry] = useState(null);
   // E2E（端末側）暗号化。useLocal（ゲスト/開発/フォールバック）時のみ有効。既定OFF・後方互換。
   const [dek, setDek] = useState(null);            // 解錠中のデータ鍵（メモリのみ・サーバー非送信）
   const [encEnabled, setEncEnabled] = useState(false); // このストレージが暗号化済みか
@@ -183,17 +189,38 @@ export function DataProvider({ children }) {
         // 既存アカウントへ流し込むと利用者の科目が既定名に戻るため、新規のときだけ実行する。
         let g = null;
         const guestRaw = localStorage.getItem(GUEST_KEY);
+        const hasEncGuest = !guestRaw && hasEncryption(GUEST_KEY);
         if (guestRaw) { try { g = JSON.parse(guestRaw); } catch {} }
-        else if (hasEncryption(GUEST_KEY) && dek) { try { g = await loadEncrypted(GUEST_KEY, dek); } catch {} }
+        else if (hasEncGuest) {
+          // 状態の鍵はログイン画面を挟むと消えているので、端末に保持したゲストの鍵（IndexedDB の kk4_guest）でも試す
+          const k = dek || await loadDek(GUEST_KEY);
+          if (k) { try { g = await loadEncrypted(GUEST_KEY, k); } catch { g = null; } }
+        }
+        // kurofukubo.com/app/（ゲスト専用ビルド）から登録に来た人。自ホストにゲスト帳簿が無いときだけ、
+        // ブリッジ経由で受け取って取り込む（判定・順序は guestHandoff.js。応答なしなら何もせず先へ進む）
+        const bridge = openGuestBridge(GUEST_BRIDGE_URL);
+        const handoff = await runGuestHandoff({
+          pending: localStorage.getItem(LP_PENDING_KEY) === '1', hasLocalGuest: !!guestRaw || hasEncryption(GUEST_KEY),
+          ask: bridge.ask, encBundle: ed?.bundle, fetchServer: () => api.data.exportAll(),
+          importAll: (p) => api.data.importAll(p), clearPending: () => localStorage.removeItem(LP_PENDING_KEY),
+          writeSettings: (s) => applyCarriedSettings(s, 'move'),
+        }).finally(bridge.close);
         // served は判定のために取得した内容。移行しなければそのまま初期表示に使う
         const plan = await planGuestMigration({
           guest: g, encBundle: ed?.bundle, fetchServer: () => api.data.exportAll(),
         });
-        let served = plan.served;
+        let served = plan.served ?? handoff.served;
         if (plan.migrate) await api.data.importAll(plan.payload);
+        // 暗号化ゲストを読めなかったときは暗号文を消さず、取り込める見込みならログイン後にパスフレーズを聞く（判定は guestHandoff.js）
+        if (hasEncGuest && !g && !ed?.bundle && !served) served = await api.data.exportAll();
+        const encGuest = localEncDecision({ hasEnc: hasEncGuest, decrypted: g, encBundle: ed?.bundle, served });
         localStorage.removeItem(GUEST_KEY);
-        localStorage.removeItem(`${GUEST_KEY}__enc`);
-        localStorage.removeItem(`${GUEST_KEY}__encmeta`);
+        if (encGuest.removeEnc) {
+          localStorage.removeItem(`${GUEST_KEY}__enc`);
+          localStorage.removeItem(`${GUEST_KEY}__encmeta`);
+        }
+        if (encGuest.prompt) setGuestCarry('local');
+        else if (handoff.outcome === 'needs-passphrase') setGuestCarry('lp');
 
         if (ed && ed.bundle) {
           setEncEnabled(true); setEncBundle(ed.bundle);
@@ -587,6 +614,37 @@ export function DataProvider({ children }) {
     return rec.recoveryKey;
   }, [useLocal, guestMode, dek]);
 
+  /**
+   * ゲストの暗号化帳簿を、パスフレーズで復号して取り込む（判定・順序は guestHandoff.js）。
+   * @returns 結果の名前（'wrong-passphrase' などは引き継ぎ待ちのまま。何度でもやり直せる）
+   */
+  const carryGuest = useCallback(async (passphrase) => {
+    const fetchServer = () => api.data.exportAll();
+    const importAll = (p) => api.data.importAll(p);
+    let r;
+    if (guestCarry === 'local') {
+      r = await runLocalEncCarry({
+        decrypt: async () => loadEncrypted(GUEST_KEY, await unlockLocal(GUEST_KEY, passphrase)),
+        encBundle, fetchServer, importAll,
+        removeEnc: () => { localStorage.removeItem(`${GUEST_KEY}__enc`); localStorage.removeItem(`${GUEST_KEY}__encmeta`); },
+      });
+    } else if (guestCarry === 'lp') {
+      const bridge = openGuestBridge(GUEST_BRIDGE_URL);
+      r = await runGuestHandoff({
+        pending: localStorage.getItem(LP_PENDING_KEY) === '1', hasLocalGuest: false, ask: bridge.ask, encBundle, fetchServer, importAll,
+        clearPending: () => localStorage.removeItem(LP_PENDING_KEY),
+        decryptEnc: async (v) => cryptoOpen(await cryptoUnlock(passphrase, JSON.parse(v.kk4_guest__encmeta)), v.kk4_guest__enc),
+        writeSettings: (s) => applyCarriedSettings(s, 'move'),
+      }).finally(bridge.close);
+    } else return 'nothing';
+    // やり直せる結果のときだけ引き継ぎ待ちのまま残す
+    if (!['wrong-passphrase', 'no-reply', 'import-failed'].includes(r.outcome)) setGuestCarry(null);
+    if (r.served) applyDataset(r.served);
+    return r.outcome;
+  }, [guestCarry, encBundle, applyDataset]);
+  // 「あとで」。この画面の間だけ閉じる（帳簿は消さない。次のログインでもう一度聞く）
+  const dismissGuestCarry = useCallback(() => setGuestCarry(null), []);
+
   const value = {
     accounts, journals, tags, wallets, budgets, presets, recurring, rules, allocs, loading,
     encLocked, encEnabled, encAvailable: useLocal || isAuthenticated, recoverySaved, encConflict,
@@ -600,6 +658,7 @@ export function DataProvider({ children }) {
     loadSampleData, clearSampleData,
     sampleAvailable: useLocal,
     hasSampleData: journals.some((j) => j.sample),
+    guestCarry, carryGuest, dismissGuestCarry,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

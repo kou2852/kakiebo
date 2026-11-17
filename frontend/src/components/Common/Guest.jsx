@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
 import Modal from './Modal';
+import { GuestExistingLink } from './GuestMove';
 
 const PROMO_KEY = 'kk_guest_promo';
 
@@ -22,6 +23,7 @@ export function GuestBanner() {
         🔒 ゲストモード — データはこの端末にのみ保存されます。
       </span>
       {hasSampleData && <button className="btn btn-g btn-s" onClick={clearSampleData}>サンプルデータを削除</button>}
+      <GuestExistingLink />
       <button className="btn btn-p btn-s" data-tour="register" onClick={exitGuest}>無料で登録 →</button>
     </div>
   );
