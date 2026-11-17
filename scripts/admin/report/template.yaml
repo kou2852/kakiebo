@@ -112,16 +112,20 @@ Resources:
             Description: 13時と17時に、問い合わせ・ご意見の新着を送る
       Policies:
         - Statement:
-            # アクセスログ（app/ 以下のみ）
+            # アクセスログ（app/ と lp/ 以下のみ）
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !Sub arn:aws:s3:::${LogBucket}
               Condition:
                 StringLike:
-                  s3:prefix: !Sub ${LogPrefix}*
+                  s3:prefix:
+                    - !Sub ${LogPrefix}*
+                    - lp/*   # LP のログ（ゲスト専用ビルド kurofukubo.com/app/ のビーコン。metrics.mjs の LP_LOG）
             - Effect: Allow
               Action: s3:GetObject
-              Resource: !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}*
+              Resource:
+                - !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}*
+                - !Sub arn:aws:s3:::${LogBucket}/lp/*
             # 登録ユーザー数とメール送信設定。属性は sub しか要求しない
             - Effect: Allow
               Action:

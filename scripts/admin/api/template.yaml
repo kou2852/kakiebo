@@ -149,10 +149,14 @@ Resources:
               Resource: !Sub arn:aws:s3:::${LogBucket}
               Condition:
                 StringLike:
-                  s3:prefix: !Sub ${LogPrefix}*
+                  s3:prefix:
+                    - !Sub ${LogPrefix}*
+                    - lp/*   # LP のログ（ゲスト専用ビルド kurofukubo.com/app/ のビーコン。metrics.mjs の LP_LOG）
             - Effect: Allow
               Action: s3:GetObject
-              Resource: !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}*
+              Resource:
+                - !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}*
+                - !Sub arn:aws:s3:::${LogBucket}/lp/*
             - Effect: Allow
               Action:
                 - cognito-idp:ListUsers

@@ -18,6 +18,12 @@ const EV_MAP = {
   guest_start:     {g:'獲得',    ja:'ゲスト開始',             u:'回'},
   guest_first:     {g:'獲得',    ja:'ゲスト開始',             u:'人'},
   guest_return:    {g:'継続',    ja:'既存ゲストの再訪',       u:'回'},
+  // app.kurofukubo.com のゲストが kurofukubo.com/app/ へ引っ越す（frontend/src/components/Common/GuestMove.jsx・AuthContext）
+  guest_move_start:{g:'継続',    ja:'ゲストの引っ越し開始（app側で押した）', u:'回'},
+  guest_move_done: {g:'継続',    ja:'ゲストの引っ越し完了（app側の帳簿を消した）', u:'回'},
+  guest_move_received:{g:'継続', ja:'ゲストの引っ越し 受け取りのみ（app側に残っている）', u:'回'},
+  guest_existing_click:{g:'獲得', ja:'ゲスト版から「以前から使っている方」へ', u:'回'},
+  guest_backup_restore:{g:'継続', ja:'引っ越しの控えから戻した（app側）', u:'回'},
   journal_added:   {g:'獲得',    ja:'ゲストの記帳',           u:'回'},
   first_journal:   {g:'獲得',    ja:'初回記帳',               u:'人'},
   registered:      {g:'獲得',    ja:'初回ログイン(端末別)',    u:'回'},
