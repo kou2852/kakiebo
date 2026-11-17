@@ -280,7 +280,7 @@ export default function JournalPage() {
               icon="✏️"
               title="まだ取引がありません"
               desc="上の「クイック入力」に「食費 1200 現金」のように入力するか、「＋ 新規仕訳」から記帳を始めましょう。"
-              media="/howto-2-entry.gif"
+              media={`${import.meta.env.BASE_URL}howto-2-entry.gif`}
               action={<button className="btn btn-p" onClick={openNew}>＋ 最初の仕訳を記帳</button>}
             />
           ) : (

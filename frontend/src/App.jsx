@@ -24,6 +24,8 @@ import InquiryPage from './components/Support/InquiryPage';
 import Toast from './components/Common/Toast';
 import Ad from './components/Common/Ad';
 import { GuestBanner, GuestPromoModal } from './components/Common/Guest';
+import { GuestMoveScreen, GuestMoveFlow, GUEST_MOVE_REQUIRED } from './components/Common/GuestMove';
+import GuestCarryUnlock from './components/Common/GuestCarryUnlock';
 import Tour from './components/Onboarding/Tour';
 import TutorialMenu from './components/Onboarding/TutorialMenu';
 import WhatsNewModal from './components/Common/WhatsNewModal';
@@ -152,7 +154,7 @@ function AppShell({ devMode, guestMode, tier }) {
             </svg>
           </button>
           <span className="m-logo" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <img src="/favicon.svg" width="24" height="24" style={{ borderRadius: 6 }} alt="" aria-hidden="true" />
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="24" height="24" style={{ borderRadius: 6 }} alt="" aria-hidden="true" />
             kurofukubo
           </span>
         </header>
@@ -182,12 +184,13 @@ function AppShell({ devMode, guestMode, tier }) {
         <span aria-hidden="true">＋</span> 仕訳
       </button>
       <Toast />
+      <GuestCarryUnlock />
     </>
   );
 }
 
 function AppContent() {
-  const { isAuthenticated, loading, devMode, guestMode, tier } = useAuth();
+  const { isAuthenticated, loading, devMode, guestMode, tier, guestMove } = useAuth();
 
   if (loading) {
     return (
@@ -197,9 +200,15 @@ function AppContent() {
     );
   }
 
+  // ゲスト専用ビルドの引っ越し（引っ越し中・完了・失敗・どちらを使うか）
+  if (guestMove) return <GuestMoveFlow />;
+
   if (!isAuthenticated) {
     return <AuthPage />;
   }
+
+  // 通常ビルドの既存ゲストは、引っ越すまでゲストとして使えない（VITE_GUEST_HOME_URL があるときだけ）
+  if (guestMode && GUEST_MOVE_REQUIRED) return <GuestMoveScreen />;
 
   return (
     <DataProvider>

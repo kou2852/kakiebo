@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>enc-seed</title>
+<h1>enc-seed（架空の暗号化ゲストを作る）</h1>
+<p>開いたホストに、パスフレーズ <code>lab-pass-123</code> で暗号化した架空のゲスト帳簿（仕訳3件・追加科目1件）を書く。実物の <code>cryptoStore.js</code> を使う。</p>
+<ul>
+  <li><a href="?keep=1">作る（端末に鍵も保持する＝「鍵あり」）</a></li>
+  <li><a href="?keep=0">作る（端末に鍵を保持しない＝「鍵なし」）</a></li>
+  <li><a href="?dropkey=1">端末に保持した鍵だけを消す</a></li>
+</ul>
+<pre id="result"></pre>
+<script type="module" src="/enc-seed.js"></script>

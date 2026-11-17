@@ -10,6 +10,11 @@ import EncryptionPanel from './EncryptionPanel';
 import EncryptedImportModal from './EncryptedImportModal';
 import ReconcileModal from './ReconcileModal';
 import MigrateModal from './MigrateModal';
+import { GuestSwapNotice } from '../Common/GuestMove';
+
+// ゲスト専用ビルドでは、まだ暗号化していないゲストに暗号化を出さない（暗号化したゲスト帳簿は登録時に引き継げないため）。
+// app 側から暗号化したまま引っ越してきた人には出す（解除・パスフレーズの変更ができないと困るため）
+const GUEST_ONLY = import.meta.env.VITE_GUEST_ONLY === '1';
 
 export default function SettingsPage() {
   const { exportAll, importAll, encEnabled, exportEncryptedBackup } = useData();
@@ -196,7 +201,8 @@ export default function SettingsPage() {
         {guestMode && <span style={{ color: 'var(--tx3)', fontSize: 12, marginLeft: 10 }}>アカウント登録すると使えます</span>}
       </div>
 
-      <div data-tour="e2e"><EncryptionPanel /></div>
+      <GuestSwapNotice />
+      {!(GUEST_ONLY && !encEnabled) && <div data-tour="e2e"><EncryptionPanel /></div>}
 
       {!guestMode && (
         <div style={{ background: 'var(--bg1)', border: '1px solid var(--red)', borderRadius: 10, padding: 18, marginTop: 24 }}>

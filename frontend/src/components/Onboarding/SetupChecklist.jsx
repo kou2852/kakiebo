@@ -57,7 +57,7 @@ export default function SetupChecklist() {
       </div>
       <div style={{ marginTop: 12, borderTop: '1px solid var(--bd)', paddingTop: 12 }}>
         <div style={{ fontSize: 11, color: 'var(--tx3)', marginBottom: 6 }}>記帳はこれだけ（動画）</div>
-        <img src="/howto-2-entry.gif" alt="一行で記帳する操作" loading="lazy"
+        <img src={`${import.meta.env.BASE_URL}howto-2-entry.gif`} alt="一行で記帳する操作" loading="lazy"
           style={{ width: '100%', maxWidth: 460, borderRadius: 8, border: '1px solid var(--bd)', display: 'block' }} />
       </div>
     </div>

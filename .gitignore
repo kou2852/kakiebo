@@ -4,6 +4,8 @@ node_modules/
 # Build output
 dist/
 frontend/dist/
+frontend/dist-guest/
+frontend/dist-*lab/
 
 # Env / local config (account-specific; client config also ships in bundle)
 .env

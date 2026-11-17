@@ -89,13 +89,13 @@ export default function GuidePage() {
         <div className="card-title">まずはこの2ステップ（動画）</div>
         <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', marginTop: 6 }}>
           <figure style={{ margin: 0 }}>
-            <img src="/howto-1-balance.gif" alt="残高を入れる操作" loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--bd)' }} />
+            <img src={`${import.meta.env.BASE_URL}howto-1-balance.gif`} alt="残高を入れる操作" loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--bd)' }} />
             <figcaption style={{ fontSize: 12.5, color: 'var(--tx2)', marginTop: 6, lineHeight: 1.7 }}>
               <strong>① 残高を入れる</strong>：「<code>普通預金 1800000 元入金</code>」のように一行入力すると、純資産が出ます。
             </figcaption>
           </figure>
           <figure style={{ margin: 0 }}>
-            <img src="/howto-2-entry.gif" alt="一行で記帳する操作" loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--bd)' }} />
+            <img src={`${import.meta.env.BASE_URL}howto-2-entry.gif`} alt="一行で記帳する操作" loading="lazy" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--bd)' }} />
             <figcaption style={{ fontSize: 12.5, color: 'var(--tx2)', marginTop: 6, lineHeight: 1.7 }}>
               <strong>② 一行で記帳</strong>：「<code>食費 1200 現金</code>」と打つだけで、裏で複式仕訳に変換されます。
             </figcaption>

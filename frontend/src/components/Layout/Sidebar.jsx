@@ -4,6 +4,9 @@ import Ad from '../Common/Ad';
 import { AD_CONFIG } from '../../config/tiers';
 import { NAV_SECTIONS } from '../../config/nav';
 
+// ゲスト専用ビルドでは「ログアウト」を押すと登録先へ移る（AuthContext の goSignup）
+const GUEST_ONLY = import.meta.env.VITE_GUEST_ONLY === '1';
+
 export default function Sidebar({ currentPage, onNavigate, open, onClose, tier, hiddenNav = [], onOpenGuide, onOpenWhatsNew, hasUnread }) {
   const { signOut } = useAuth();
   const { encEnabled, recoverySaved } = useData();
@@ -33,7 +36,7 @@ export default function Sidebar({ currentPage, onNavigate, open, onClose, tier, 
     >
       <div className="s-logo" style={{ padding: '18px 12px 8px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <img src="/favicon.svg" width="26" height="26" style={{ borderRadius: 7, flexShrink: 0 }} alt="" aria-hidden="true" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="26" height="26" style={{ borderRadius: 7, flexShrink: 0 }} alt="" aria-hidden="true" />
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontFamily: 'inherit', fontSize: 16, fontWeight: 800, letterSpacing: '-0.01em', color: 'var(--tx)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               kurofukubo
@@ -129,7 +132,7 @@ export default function Sidebar({ currentPage, onNavigate, open, onClose, tier, 
             <polyline points="16 17 21 12 16 7" />
             <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
-          ログアウト
+          {GUEST_ONLY ? '登録・ログイン' : 'ログアウト'}
         </div>
       </div>
     </nav>
