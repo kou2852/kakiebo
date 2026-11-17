@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import {
   BOT, SUSPICIOUS_QUERY, dec, isOutdatedUa, lastDays, parseLogs, classify, countEvents, funnelOf,
+  LP_LOG, lpBeaconLines,
 } from '../report/src/metrics.mjs';
 import { CACHE_DIR } from './config.mjs';
 
@@ -49,7 +50,7 @@ function buildJourneys(rows, isBot, isSelf) {
     p.times.push(Date.parse(`${r.date}T${r.time}Z`)); // 滞在時間の算出用
     if (!p.ref) {
       const ref = dec(r.ref || '');
-      if (ref && ref !== '-' && !ref.includes('app.kurofukubo')) {
+      if (ref && ref !== '-' && !ref.includes('app.kurofukubo') && !ref.includes('kurofukubo.com/app/')) {
         try { p.ref = new URL(ref).hostname; } catch { /* 不正なURLは無視 */ }
       }
     }
@@ -156,7 +157,10 @@ export function analyze(dayList, registeredUsers, opts = {}) {
   const files = existsSync(CACHE_DIR) ? readdirSync(CACHE_DIR).filter((f) => f.endsWith('.gz')) : [];
   const texts = function* () {
     for (const f of files) {
-      try { yield gunzipSync(readFileSync(join(CACHE_DIR, f))).toString('utf8'); } catch { /* 壊れたファイルは飛ばす */ }
+      let text;
+      try { text = gunzipSync(readFileSync(join(CACHE_DIR, f))).toString('utf8'); } catch { continue; } // 壊れたファイルは飛ばす
+      // LP のログはゲスト専用ビルドのビーコンの行だけを使う（LP のページ閲覧をオープンに数えない）
+      yield f.startsWith(`${LP_LOG.distributionId}.`) ? lpBeaconLines(text) : text;
     }
   };
   const { rows, selfIps } = parseLogs(texts(), wanted);

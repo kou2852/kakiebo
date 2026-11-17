@@ -9,7 +9,7 @@ import { CloudWatchLogsClient, FilterLogEventsCommand } from '@aws-sdk/client-cl
 import { CloudWatchClient, GetMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import { DynamoDBClient, QueryCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
 import { SSMClient, GetParameterCommand, PutParameterCommand } from '@aws-sdk/client-ssm';
-import { signalQueries, signalsOf, cspStateOf } from './metrics.mjs';
+import { signalQueries, signalsOf, cspStateOf, LP_LOG, lpBeaconLines } from './metrics.mjs';
 
 const env = (k, d) => process.env[k] || d;
 // 値はダッシュボード（scripts/admin/server.mjs）と同じ本番リソース
@@ -42,21 +42,33 @@ const cw = new CloudWatchClient({ region });
 const ddb = new DynamoDBClient({ region });
 const ssm = new SSMClient({ region });
 
-/** 指定したUTC日のアクセスログを全部読み、展開した本文の配列を返す */
-export async function readLogs(utcDates) {
+/** 指定した接頭辞・配信の UTC 日のログのキー一覧 */
+async function listLogKeys(prefix, distributionId, utcDates) {
   const keys = [];
   for (const d of utcDates) {
     let token;
     do {
       const page = await s3.send(new ListObjectsV2Command({
-        Bucket: CONFIG.logBucket, Prefix: `${CONFIG.logPrefix}${CONFIG.distributionId}.${d}-`, ContinuationToken: token,
+        Bucket: CONFIG.logBucket, Prefix: `${prefix}${distributionId}.${d}-`, ContinuationToken: token,
       }));
       for (const o of page.Contents || []) keys.push(o.Key);
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
   }
+  return keys;
+}
+
+/**
+ * 指定したUTC日のアクセスログを全部読み、展開した本文の配列を返す。
+ * LP のログからは、ゲスト専用ビルド（kurofukubo.com/app/）のビーコンの行だけを足す（lpBeaconLines）。
+ */
+export async function readLogs(utcDates) {
+  const keys = await listLogKeys(CONFIG.logPrefix, CONFIG.distributionId, utcDates);
   // 1件も無いのは「アクセスが無い」ではなく設定の食い違い（配信IDの変更など）。0と誤読しないよう失敗扱いにする
   if (!keys.length) throw new Error('アクセスログが1件も見つかりません（バケット・配信IDを確認）');
+  // LP 側は無い時間帯もあるので、0件でも失敗にしない
+  const lpKeys = new Set(await listLogKeys(LP_LOG.prefix, LP_LOG.distributionId, utcDates));
+  keys.push(...lpKeys);
 
   const texts = [];
   let i = 0;
@@ -64,7 +76,8 @@ export async function readLogs(utcDates) {
     while (i < keys.length) {
       const key = keys[i++];
       const obj = await s3.send(new GetObjectCommand({ Bucket: CONFIG.logBucket, Key: key }));
-      texts.push(gunzipSync(await obj.Body.transformToByteArray()).toString('utf8'));
+      const text = gunzipSync(await obj.Body.transformToByteArray()).toString('utf8');
+      texts.push(lpKeys.has(key) ? lpBeaconLines(text) : text);
     }
   };
   await Promise.all(Array.from({ length: 16 }, worker));

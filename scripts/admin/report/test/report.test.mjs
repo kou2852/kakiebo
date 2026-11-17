@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseLogs, classify, countEvents, funnelOf, countCreated, judgeChecks, judgeCsp, judgeSignals, judgeWatch, isWaitingInquiry,
-  isWriteReq,
+  isWriteReq, lpBeaconLines,
 } from '../src/metrics.mjs';
 import { windowsOf, formatReport, formatFailure, dayLabel, formatFeedbackItems, formatInquiryItems } from '../src/format.mjs';
 
@@ -298,4 +298,47 @@ test('新着があればカーソルは最後の1件まで進む（ご意見はS
   assert.equal(out2.feedback, 2);
   assert.equal(saved.feedback, '2026-09-18T05:00:00.000Z#u2');
   assert.equal(saved.inquiry, '2026-09-18T07:00:00.000Z');
+});
+
+// ── LP のログ（ゲスト専用ビルド kurofukubo.com/app/ のビーコン）──────────────────
+const lpLine = (o) => line(o).replace('\tapp.kurofukubo.com\t', '\tkurofukubo.com\t');
+
+test('LP のログからはビーコンと /app/ の selftest の行だけを残す', () => {
+  const d = { date: '2026-11-15', time: '01:00:00', ip: '203.0.113.1' };
+  const text = [
+    '#Version: 1.0',
+    lpLine({ ...d, uri: '/' }),
+    lpLine({ ...d, uri: '/index.html' }),
+    lpLine({ ...d, uri: '/guide-start.html' }),
+    lpLine({ ...d, uri: '/app/' }),
+    lpLine({ ...d, uri: '/_e/guest_start' }),
+    lpLine({ ...d, uri: '/', q: 'selftest=1' }),
+    lpLine({ ...d, uri: '/app/', q: 'selftest=1' }),
+  ].join('\n');
+  const kept = lpBeaconLines(text).split('\n').map((l) => [l.split('\t')[7], l.split('\t')[11]]);
+  assert.deepEqual(kept, [['/_e/guest_start', '-'], ['/app/', 'selftest=1']]);
+});
+
+test('LP のビーコンは app 側と同じ出来事として数え、LP のページ閲覧はオープンに入れない', () => {
+  const at = { date: '2026-11-15', time: '01:00:00' };
+  const app = [
+    line({ ...at, ip: '198.51.100.1', uri: '/' }),
+    line({ ...at, ip: '198.51.100.1', uri: '/_e/guest_start' }),
+  ].join('\n');
+  const lp = lpBeaconLines([
+    lpLine({ ...at, ip: '203.0.113.1', uri: '/' }),                       // LP のトップ。オープンではない
+    lpLine({ ...at, ip: '203.0.113.1', uri: '/_e/guest_start' }),         // ゲスト専用ビルド
+    lpLine({ ...at, ip: '203.0.113.1', uri: '/_e/guest_first' }),
+    lpLine({ ...at, ip: '203.0.113.9', uri: '/_e/guest_start', ua: 'Googlebot' }), // ボットは除外
+    lpLine({ ...at, ip: '203.0.113.7', uri: '/app/', q: 'selftest=1' }),  // 自分
+    lpLine({ ...at, ip: '203.0.113.7', uri: '/_e/guest_start' }),
+    lpLine({ ...at, ip: '203.0.113.1', uri: '/_e/csp-report', method: 'POST' }),
+  ].join('\n'));
+  const { rows, selfIps } = parseLogs([app, lp], new Set(['2026-11-15']));
+  const { isBot, isSelf, opens, humanOpens } = classify(rows, selfIps);
+  assert.equal(opens.length, 1);           // app 側の / だけ
+  assert.equal(humanOpens[0].ip, '198.51.100.1');
+  const { total, cspReports } = countEvents(rows, isBot, isSelf);
+  assert.deepEqual(total, { guest_start: 2, guest_first: 1 }); // app 1 + LP 1。ボットと自分は数えない
+  assert.equal(cspReports, 1);
 });

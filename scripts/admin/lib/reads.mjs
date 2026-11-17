@@ -7,7 +7,7 @@ import { join, basename } from 'node:path';
 import * as collect from '../report/src/collect.mjs';
 import {
   lastDays, jstDayOfIso, isWaitingInquiry, judgeChecks, judgeCsp, judgeSignals, judgeWatch,
-  cspStateOf, isWriteReq, SELF_PREFIXES,
+  cspStateOf, isWriteReq, SELF_PREFIXES, LP_LOG,
 } from '../report/src/metrics.mjs';
 import { s3, ddb, cognito, cmd, insights, friendly, LOGIN_HINT, isAuthError } from './aws.mjs';
 import { CACHE_DIR, PF_CACHE_DIR, API_LOG_GROUP, SETTINGS_LOG_GROUP, SELF_SUBS } from './config.mjs';
@@ -33,23 +33,27 @@ function soft(promise, fallback, auth) {
 
 const utcDayBefore = (d) => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
 
-/** 集計する JST の日付ぶんのログを手元に写す（増分）。ファイル名は UTC の日付で、JST の1日は UTC の前日15時〜当日15時 */
+/**
+ * 集計する JST の日付ぶんのログを手元に写す（増分）。ファイル名は UTC の日付で、JST の1日は UTC の前日15時〜当日15時。
+ * LP のログも写す（ゲスト専用ビルドのビーコン用。どの行を使うかは analyze.mjs が lpBeaconLines で絞る）
+ */
 async function syncLogs(dayList) {
   mkdirSync(CACHE_DIR, { recursive: true });
   const span = new Set();
   for (const d of dayList) { span.add(d); span.add(utcDayBefore(d)); }
   const objects = [];
   try {
-    await Promise.all([...span].map(async (d) => {
+    const sources = [[CONFIG.logPrefix, CONFIG.distributionId], [LP_LOG.prefix, LP_LOG.distributionId]];
+    await Promise.all([...span].flatMap((d) => sources.map(async ([prefix, dist]) => {
       let token;
       do {
         const page = await s3.send(new cmd.ListObjectsV2Command({
-          Bucket: CONFIG.logBucket, Prefix: `${CONFIG.logPrefix}${CONFIG.distributionId}.${d}-`, ContinuationToken: token,
+          Bucket: CONFIG.logBucket, Prefix: `${prefix}${dist}.${d}-`, ContinuationToken: token,
         }));
         objects.push(...(page.Contents || []));
         token = page.IsTruncated ? page.NextContinuationToken : undefined;
       } while (token);
-    }));
+    })));
     const todo = objects.filter((o) => {
       try { return statSync(join(CACHE_DIR, basename(o.Key))).size !== o.Size; } catch { return true; }
     });

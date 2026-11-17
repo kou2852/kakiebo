@@ -92,6 +92,25 @@ export function classify(rows, selfIps) {
 export const isWriteReq = (method, path) => (method === 'POST' || method === 'PUT')
   && /^(\/[^/]+)?\/api\/(journals|encdata|import)(\/|$)/.test(path || '');
 
+// LP（kurofukubo.com）の CloudFront ログ。ゲスト専用ビルド（kurofukubo.com/app/）のビーコン /_e/* はここに入る。
+export const LP_LOG = { prefix: 'lp/', distributionId: 'E2ANL068WDF75Y' }; // ファイル名: lp/<distId>.YYYY-MM-DD-HH.hash.gz（UTC）
+
+/**
+ * LP のログ本文から、集計に使う行だけを残す。残すのは /_e/* のビーコンと、自分除外に使う selftest の行。
+ * ページ閲覧の行を混ぜると LP のトップ（/）がアプリのオープンとして数えられるため、
+ * selftest の行でも / と /index.html は落とす（selftest で開いた /app/ は自分IPの収集にだけ使われる）。
+ * ビーコンは開いたホストの配信にしか届かないので、app 側のログと同じ行が重なることはない。
+ */
+export function lpBeaconLines(text) {
+  return text.split('\n').filter((line) => {
+    if (!line || line[0] === '#') return false;
+    const c = line.split('\t');
+    if (c.length < 12) return false;
+    if (c[7].startsWith('/_e/')) return true;
+    return /selftest/i.test(dec(c[11])) && c[7] !== '/' && c[7] !== '/index.html';
+  }).join('\n');
+}
+
 // ブラウザが自動で送る CSP の違反報告。利用者の行動ではないので、イベントの集計には入れず件数だけ別に返す。
 const CSP_REPORT_EVENT = 'csp-report';
 

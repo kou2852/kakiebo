@@ -46,3 +46,9 @@ test('家計データのテーブルには書けず、読めるのは日付の�
   const main = tpl.match(/Resource: !Sub arn:aws:dynamodb:\$\{AWS::Region\}:\$\{AWS::AccountId\}:table\/\$\{TableName\}\n[\s\S]*?dynamodb:Attributes: \[([^\]]*)\]/);
   assert.deepEqual(main[1].split(', '), ['PK', 'SK', 'updatedAt', 'lastSeen', 'createdAt']);
 });
+
+test('LP のログ（ゲスト専用ビルドのビーコン）も読める', async () => {
+  const { LP_LOG } = await import('../../report/src/metrics.mjs');
+  assert.ok(tpl.includes(`- ${LP_LOG.prefix}*`), `s3:prefix に ${LP_LOG.prefix}* が無い`);
+  assert.ok(tpl.includes(`arn:aws:s3:::\${LogBucket}/${LP_LOG.prefix}*`), `GetObject に ${LP_LOG.prefix}* が無い`);
+});
