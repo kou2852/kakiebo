@@ -13,7 +13,7 @@ import { useTheme } from '../src/theme';
 import { Card, Screen } from '../src/components/ui';
 import QuickEntryBar from '../src/components/QuickEntryBar';
 import JournalForm from '../src/components/JournalForm';
-import SplitForm, { isMultiPreset, presetToSplitForm } from '../src/components/SplitForm';
+import SplitForm, { needsSplitForm, presetToSplitForm } from '../src/components/SplitForm';
 import { fa, today } from '../src/utils/format';
 import { useEntryAd } from '../src/components/Interstitial';
 
@@ -76,7 +76,7 @@ export default function Add() {
   }
 
   // 明細が複数あるプリセット（給与を2つの口座へ、など）は複合仕訳の形で開く。金額が空の行はここで入れる
-  if (preset && isMultiPreset(preset)) {
+  if (preset && needsSplitForm(preset)) {
     return (
       <Screen>
         <Card>

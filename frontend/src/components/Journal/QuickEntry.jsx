@@ -4,6 +4,7 @@ import { useUI } from '../../contexts/UIContext';
 import { fa, today } from '../../utils/format';
 import { useToast } from '../Common/Toast';
 import InfoTip from '../Common/InfoTip';
+import { isCardRepayment, REPAY_TAG_NOTE } from '../../utils/journalTags';
 
 // ワンライン入力から複式仕訳を組み立てる（kakeibo.html の qeParse を移植）。
 // 例: 「食費 1200 現金」「コンビニ 580 / メモ」
@@ -374,6 +375,9 @@ export default function QuickEntry() {
                 </button>
               );
             })}
+            {tagId && isCardRepayment([...drRows.map((r) => ({ ...r, side: 'dr' })), ...crRows.map((r) => ({ ...r, side: 'cr' }))], accounts) && (
+              <span style={{ fontSize: 12, color: 'var(--tx3)', flexBasis: '100%' }}>{REPAY_TAG_NOTE}</span>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button className="btn btn-g" onClick={clearForm}>クリア</button>

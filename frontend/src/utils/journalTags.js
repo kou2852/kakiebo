@@ -105,3 +105,16 @@ export const journalHasTag = (journal, tagId) => (
   journal?.tagId === tagId
   || (journal?.lines || []).some((l) => l.tagId === tagId || (l.splits || []).some((s) => s.tagId === tagId))
 );
+
+/**
+ * カードの引き落とし（口座 → カード）か（2026-11-14）。ここにタグを付けると、カードで払ったときの
+ * タグと二重に減る。計算は区分どおりで正しいので止めずに注意だけ出す（払ったときに付けていない人もいる）。
+ * @param {{accountId:string, side:'dr'|'cr'}[]} lines
+ */
+export function isCardRepayment(lines, accounts) {
+  const acc = (id) => (accounts || []).find((a) => a.id === id);
+  const isCard = (a) => !!(a && (a.ccClose || a.ccDay || a.ccFrom));
+  return (lines || []).some((l) => l.side === 'dr' && isCard(acc(l.accountId)))
+    && (lines || []).some((l) => l.side === 'cr' && acc(l.accountId)?.type === 'asset');
+}
+export const REPAY_TAG_NOTE = 'カードで払ったときに同じタグを付けていれば、ここでは付けないでください。タグが2回減ります。';

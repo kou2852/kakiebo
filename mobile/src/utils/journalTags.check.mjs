@@ -2,8 +2,8 @@
 //
 // 見たいのは carryLine: アプリで編集して保存しても、ウェブで付けた複数タグの配分が消えないこと。
 import {
-  carryLine, journalHasTag, presetLineSplits, ratioRows, retagJournal, rowsToSplits, sameTagRows, scalePresetSplits,
-  splitsToRows, storePresetTags, presetTagState, tagRowsProblem,
+  carryLine, isCardRepayment, journalHasTag, presetLineSplits, ratioRows, retagJournal, rowsToSplits, sameTagRows, scalePresetSplits,
+  splitsToRows, storePresetTags, presetTagState, presetTagsDiffer, tagRowsProblem,
 } from './journalTags.js';
 import { computeTagBalances } from './bookkeeping.js';
 
@@ -153,6 +153,21 @@ console.log('プリセットのタグ');
 
   const none = storePresetTags({ side: 'dr', amount: 1000, tagId: 't9' }, []);
   ok(!none.tagId && !none.splits, 'タグを外せる');
+
+  // 借方と貸方で別のタグ（2026-11-14）。違うときだけ複合仕訳の形で開く
+  const P = (d, c) => ({ lines: [{ side: 'dr', amount: 1000, ...d }, { side: 'cr', amount: 1000, ...c }] });
+  ok(presetTagsDiffer(P({ tagId: 't1' }, { tagId: 't2' })), '借方と貸方で別のタグは違う');
+  ok(!presetTagsDiffer(P({ tagId: 't1' }, { tagId: 't1' })), '同じタグは違わない');
+  ok(!presetTagsDiffer(P({ tagId: 't1' }, {})), '片側だけは違わない');
+  ok(!presetTagsDiffer(P({}, {})), 'タグ無しは違わない');
+  ok(presetTagsDiffer(P({ splits: [{ tagId: 't1', amount: 600 }, { tagId: 't2', amount: 400 }] }, { tagId: 't1' })), '配分が違えば違う');
+
+  // カードの引き落とし（2026-11-14）
+  const accs = [{ id: 'card', type: 'liability', ccDay: 27 }, { id: 'loan', type: 'liability' }, { id: 'bank', type: 'asset' }, { id: 'food', type: 'expense' }];
+  const L = (d, c) => [{ accountId: d, side: 'dr' }, { accountId: c, side: 'cr' }];
+  ok(isCardRepayment(L('card', 'bank'), accs), '口座からカードへの引き落とし');
+  ok(!isCardRepayment(L('loan', 'bank'), accs), 'カードでない負債の返済は対象外');
+  ok(!isCardRepayment(L('food', 'card'), accs), 'カードで払う側は対象外');
 }
 
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');

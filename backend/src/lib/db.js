@@ -44,17 +44,19 @@ export async function putGroupedItem(pk, sk, data) {
  * `attribute_not_exists(rev)` は移行の継ぎ目＝rev導入前からある既存アイテムを
  * デプロイ後の最初の1回だけ通すためのもの（そこで rev が入り、以降は保護される）。
  */
-export async function putItemWithRev(userId, sk, data, expectedRev) {
+export async function putItemWithRev(userId, sk, data, expectedRev, opts = {}) {
   const { PK, SK, GSI1SK, rev, ...safe } = data || {};
   const expected = expectedRev || 0;
   const nextRev = expected + 1;
-  await ddb.send(new PutCommand({
+  const res = await ddb.send(new PutCommand({
     TableName: TABLE,
     Item: { ...safe, PK: userPK(userId), SK: sk, rev: nextRev, updatedAt: new Date().toISOString() },
     ConditionExpression: 'attribute_not_exists(SK) OR attribute_not_exists(rev) OR rev = :expected',
     ExpressionAttributeValues: { ':expected': expected },
+    // 置き換えた前のアイテム（ENCDATA の続きの断片を片付けるのに使う）
+    ...(opts.returnOld ? { ReturnValues: 'ALL_OLD' } : {}),
   }));
-  return nextRev;
+  return opts.returnOld ? { rev: nextRev, old: res.Attributes || null } : nextRev;
 }
 
 /**

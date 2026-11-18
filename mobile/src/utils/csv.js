@@ -31,17 +31,41 @@ export function parseCT(t, hasHeader = true) {
   return rows.length ? rows : null;
 }
 
-/** 日付文字列を YYYY-MM-DD へ正規化。解釈不能は null */
+/**
+ * 日付文字列を YYYY-MM-DD へ正規化。解釈不能は null（その行は「日付が読めません」になる）。
+ * 読める形（2026-11-14 に増やした）:
+ *   2026/11/11・2026-11-11・2026.11.11／20261111／26/11/11（2桁の年は 20xx）
+ *   2026年11月11日／令和8年11月11日・R8.11.11・平成31年4月30日（「元年」も可）
+ *   後ろに時刻が付いたもの（2026/11/11 10:30・2026-11-11T10:30:00）／全角の数字・記号
+ * 月日の順が決められない 11/11/2026 や、年の無い 11/11 は読まない（黙って取り違えないため）。
+ * 実在しない日付（2026/2/30 など）も null。
+ */
 export function normD(s) {
   if (!s) return null;
-  s = s.trim();
+  s = String(s).normalize('NFKC').trim()
+    .replace(/(?:\s+|T)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/, '') // 後ろの時刻
+    .replace(/\s*\([日月火水木金土]\)$/, ''); // 後ろの曜日
+  const ymd = (y, mo, d) => {
+    const Y = Number(y), M = Number(mo), D = Number(d);
+    const dt = new Date(Date.UTC(Y, M - 1, D));
+    if (dt.getUTCFullYear() !== Y || dt.getUTCMonth() !== M - 1 || dt.getUTCDate() !== D) return null;
+    return `${Y}-${String(M).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+  };
   let m;
   m = s.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/);
-  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if (m) return ymd(m[1], m[2], m[3]);
+  m = s.match(/^(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日?$/);
+  if (m) return ymd(m[1], m[2], m[3]);
+  m = s.match(/^(令和|平成|R|H)\s*(\d{1,2}|元)\s*(?:年\s*(\d{1,2})月\s*(\d{1,2})日?|[/\-.](\d{1,2})[/\-.](\d{1,2}))$/i);
+  if (m) {
+    const n = m[2] === '元' ? 1 : Number(m[2]);
+    const base = /^(令和|R)$/i.test(m[1]) ? 2018 : 1988;
+    return ymd(base + n, m[3] || m[5], m[4] || m[6]);
+  }
   m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) return ymd(m[1], m[2], m[3]);
   m = s.match(/^(\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})$/);
-  if (m) return `20${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if (m) return ymd(`20${m[1]}`, m[2], m[3]);
   return null;
 }
 

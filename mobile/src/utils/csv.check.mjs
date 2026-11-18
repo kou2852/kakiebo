@@ -4,7 +4,7 @@
 //   ・書き方をばらした入力を大量に作って、取込金額が必ず「両側が一致している金額」になること
 //   ・マネーフォワード / Zaim を取り込む形（normalizeForeignCsv）が、必ず両側同額の行を作ること
 // 同じ内容を mobile/src/utils/csv.check.mjs にも置いてある（csv.js の写しも検証する）。
-import { CC, csvAmount, detectCsvFormat, normalizeForeignCsv, pAm, parseCT } from './csv.js';
+import { CC, csvAmount, detectCsvFormat, normalizeForeignCsv, normD, pAm, parseCT } from './csv.js';
 
 let ng = 0;
 const ok = (cond, name) => {
@@ -118,6 +118,22 @@ console.log('取込の全体（CSV の文字列から金額まで）');
   ok(rows.length === 7, '7行読めた');
   ok(JSON.stringify(res.map((x) => x.mismatch)) === JSON.stringify([false, true, true, true, false, false, false]), '不一致の行だけが検出される');
   ok(JSON.stringify(res.map((x) => x.amount)) === JSON.stringify([1000, 1000, 900, 1000, 1000, 700, 0]), '取込金額（不一致の行は取り込まないので、数字は参考）');
+}
+
+// 日付の読み方（normD・2026-11-14 に書式を増やした）
+{
+  const cases = [
+    ['2026/11/11', '2026-11-11'], ['2026-1-5', '2026-01-05'], ['2026.11.11', '2026-11-11'],
+    ['20261111', '2026-11-11'], ['26/11/11', '2026-11-11'],
+    ['2026年11月11日', '2026-11-11'], ['2026年1月5日', '2026-01-05'],
+    ['令和8年11月11日', '2026-11-11'], ['R8.11.11', '2026-11-11'], ['令和元年5月1日', '2019-05-01'],
+    ['平成31年4月30日', '2019-04-30'], ['H31/4/30', '2019-04-30'],
+    ['2026/11/11 10:30', '2026-11-11'], ['2026-11-11T10:30:00', '2026-11-11'], ['2026-11-11T10:30:00+09:00', '2026-11-11'],
+    ['2026/11/11 10:30:15', '2026-11-11'], ['2026/11/11(水)', '2026-11-11'],
+    ['２０２６／１１／１１', '2026-11-11'], ['２０２６年１１月１１日', '2026-11-11'],
+    ['11/11/2026', null], ['11/11', null], ['2026/2/30', null], ['2026/13/1', null], ['', null], ['あいう', null],
+  ];
+  for (const [s, want] of cases) ok(normD(s) === want, `normD(${JSON.stringify(s)}) → ${want}`);
 }
 
 if (ng) { console.log(`\n${ng} 件 NG`); process.exit(1); }

@@ -4,6 +4,7 @@ import { getItem, putItem, putItemWithRev, getRev, bumpRev, isRevConflict, touch
 import { getUserId, parseBody, ok, created, noContent, badRequest, unauthorized, conflict, serverError, tooLong } from '../middleware/apiHelper.js';
 import { DELETE_REASON_TABLE, INQUIRY_TABLE, opsDelete, opsPut, opsQuery } from '../lib/opsTables.js';
 import { mergeThreads } from './inquiries.js';
+import { splitCt, chunkItems, chunkSks, joinCt, PREFIX as ENC_PREFIX } from '../lib/encChunks.js';
 
 const cognito = new CognitoIdentityProviderClient({});
 
@@ -211,25 +212,36 @@ export async function handler(event) {
     await markSeen(userId);
     const item = await getItem(userId, 'ENCDATA');
     return ok(item
-      ? { bundle: item.bundle || null, ct: item.ct || null, rev: item.rev || 0 }
+      ? { bundle: item.bundle || null, ct: await readCt(userId, item), rev: item.rev || 0 }
       : { bundle: null, ct: null, rev: 0 });
   }
   if (path === '/api/encdata' && method === 'POST') {
     const body = parseBody(event);
     if (!body) return badRequest('Invalid JSON');
-    const payload = { bundle: body.bundle || null, ct: body.ct || null };
-    let rev = null;
     // rev は必須。ブロブ全置換なので、rev 無しを通すと他端末の暗号文を無条件で消せてしまう。
     if (body.rev === undefined) return badRequest('rev は必須です');
+    if (body.ct != null && typeof body.ct !== 'string') return badRequest('ct が不正です');
+    // 400KB を超える暗号文は断片に分けて置く（lib/encChunks.js）。断片を先に書き、本体の条件つき書き込みで確定する
+    const parts = splitCt(body.ct || null);
+    const ctKey = parts.length > 1 ? uuid() : null;
+    const payload = { bundle: body.bundle || null, ct: parts[0], ...(ctKey ? { ctKey, ctParts: parts.length } : {}) };
+    const mine = ctKey ? chunkItems(ctKey, parts) : [];
+    if (mine.length) await batchPut(userId, mine);
+    let rev = null;
     {
       try {
-        rev = await putItemWithRev(userId, 'ENCDATA', payload, body.rev);
+        const res = await putItemWithRev(userId, 'ENCDATA', payload, body.rev, { returnOld: true });
+        rev = res.rev;
+        // 置き換えた前の本体が指していた断片を片付ける。失敗しても、どこからも指されない断片が残るだけ
+        const stale = chunkSks(res.old);
+        if (stale.length) await batchDelete(userId, stale).catch((e) => console.error('ENCDATA_CHUNK_CLEANUP', e?.name));
       } catch (e) {
+        if (mine.length) await batchDelete(userId, mine.map((c) => c.SK)).catch(() => {});
         if (!isRevConflict(e)) throw e;
-        // 他端末が先に保存していた。書き込みは1件も起きていない。
+        // 他端末が先に保存していた。本体の書き込みは起きていない（自分の断片は上で消した）。
         // E2Eなのでサーバーは中身を統合できず、突き合わせはクライアントで行う。
         const cur = await getItem(userId, 'ENCDATA');
-        return conflict({ bundle: cur?.bundle || null, ct: cur?.ct || null, rev: cur?.rev || 0 });
+        return conflict({ bundle: cur?.bundle || null, ct: await readCt(userId, cur), rev: cur?.rev || 0 });
       }
     }
     // 有効化時: サーバー上の平文データ(per-type items)を削除し、暗号文だけ残す（PROFILE/ENCDATA/REV#は保持）。
@@ -237,7 +249,7 @@ export async function handler(event) {
     if (body.clearPlaintext && payload.ct) {
       const all = await queryAll(userId);
       const toDel = all.map((x) => x.SK)
-        .filter((sk) => sk !== 'PROFILE' && sk !== 'ENCDATA' && !sk.startsWith('REV#'));
+        .filter((sk) => sk !== 'PROFILE' && sk !== 'ENCDATA' && !sk.startsWith(ENC_PREFIX) && !sk.startsWith('REV#'));
       if (toDel.length) await batchDelete(userId, toDel);
     }
     return created({ ok: true, rev });
@@ -369,6 +381,14 @@ export async function handler(event) {
   }
 
   return badRequest('Unsupported operation');
+}
+
+/** ENCDATA の ct を組み立てる。断片に分けていれば、その保存の断片を読んでつなぐ */
+async function readCt(userId, main) {
+  if (!main) return null;
+  if (!(Number(main.ctParts) > 1)) return main.ct || null;
+  const chunks = await queryByPrefix(userId, `${ENC_PREFIX}${main.ctKey}#`);
+  return joinCt(main, chunks);
 }
 
 function strip(item) {

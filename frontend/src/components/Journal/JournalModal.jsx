@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useData } from '../../contexts/DataContext';
 import { fa, uid, today, TAX_RATES } from '../../utils/format';
-import { tagCount, resolveSplits, presetLineSplits } from '../../utils/journalTags';
+import { tagCount, resolveSplits, presetLineSplits, isCardRepayment, REPAY_TAG_NOTE } from '../../utils/journalTags';
 import { useToast } from '../Common/Toast';
 import Modal from '../Common/Modal';
 import InfoTip from '../Common/InfoTip';
@@ -261,6 +261,9 @@ export default function JournalModal({ open, onClose, editId, copyId = null, pre
           <span className="cr-c" style={mismatch ? { color: 'var(--red)' } : undefined}>{fa(crTotal)}</span>
         </div>
       </div>
+      {lines.some((l) => tagCount(l)) && isCardRepayment(lines, accounts) && (
+        <div style={{ fontSize: 12, color: 'var(--tx3)', marginTop: 6 }}>{REPAY_TAG_NOTE}</div>
+      )}
       {pAmt > 0 && (
         <div style={{ fontSize: 10, color: 'var(--tx3)', textAlign: 'right', marginTop: 2 }}>
           記帳時に出金から{fa(pAmt)}を差し引き、{pointAccount ? pointAccount.name : '雑収入'}へ振替えます

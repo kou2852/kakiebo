@@ -11,11 +11,11 @@ import AccountPicker from './AccountPicker';
 import { today, uid } from '../utils/format';
 import { selectable } from '../utils/hiddenAccounts';
 import {
-  carryLine, presetLineSplits, presetTagState, ratioRows, rowsToSplits, sameTagRows, splitsToRows, tagRowsProblem,
+  carryLine, isCardRepayment, presetLineSplits, presetTagState, ratioRows, REPAY_TAG_NOTE, rowsToSplits, sameTagRows, splitsToRows, tagRowsProblem,
 } from '../utils/journalTags';
 import TagSplitPicker from './TagSplitPicker';
 import { useTour, useTourTarget } from '../store/TourProvider';
-import { isMultiPreset } from './SplitForm';
+import { needsSplitForm } from './SplitForm';
 
 const TYPES = [
   { value: 'out', label: '支出', dr: ['expense'], cr: ['asset', 'liability'] },
@@ -82,13 +82,17 @@ export default function JournalForm({ initial, date, onSubmit, submitLabel = '�
   const tagRows = f.tagRatio ? ratioRows(f.tagRatio, n) : f.tagRows;
   const tagProblem = f.tagLocked ? null : tagRowsProblem(tagRows);
   const ok = n > 0 && dr && cr && dr !== cr && /^\d{4}-\d{2}-\d{2}$/.test(f.date) && !tagProblem;
+  // カードの引き落としにタグを付けると、カードで払ったときのタグと二重に減る。注意だけ出す（2026-11-14）
+  const repayTagNote = tagRows.some((r) => r.tagId)
+    && isCardRepayment([{ accountId: dr, side: 'dr' }, { accountId: cr, side: 'cr' }], accounts);
 
   // プリセットは科目の組み合わせを一発で入れる。既定の金額があればそれも入れる。
-  // 明細が複数あるプリセットはこのフォームでは表せないので、複合仕訳の入力へ渡す（onMultiPreset）。
+  // 明細が複数あるプリセットと、借方・貸方で別のタグが付いたプリセットはこのフォームでは表せないので、
+  // 複合仕訳の入力へ渡す（onMultiPreset）。
   const applyPreset = (id) => {
     const p = presets.find((x) => x.id === id);
     if (!p) return;
-    if (onMultiPreset && isMultiPreset(p)) { onMultiPreset(p); return; }
+    if (onMultiPreset && needsSplitForm(p)) { onMultiPreset(p); return; }
     const d = p.lines.find((l) => l.side === 'dr');
     const c = p.lines.find((l) => l.side === 'cr');
     const fixed = d?.amount || 0;
@@ -183,6 +187,11 @@ export default function JournalForm({ initial, date, onSubmit, submitLabel = '�
         <Card title="タグ">
           <TagSplitPicker tags={tags} rows={tagRows} amount={n}
             onChange={(v) => setF((p) => ({ ...p, tagRows: v, tagRatio: null }))} />
+          {repayTagNote ? (
+            <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20, marginTop: 8 }}>
+              {REPAY_TAG_NOTE}
+            </Text>
+          ) : null}
         </Card>
         </View>
       ) : null}

@@ -16,7 +16,7 @@ import AccountPicker from './AccountPicker';
 import { fa, fas, today, uid } from '../utils/format';
 import { selectable } from '../utils/hiddenAccounts';
 import {
-  carryLine, presetLineSplits, presetTagState, ratioRows, rowsToSplits, splitsToRows, tagRowsProblem,
+  carryLine, isCardRepayment, presetLineSplits, presetTagState, presetTagsDiffer, ratioRows, REPAY_TAG_NOTE, rowsToSplits, splitsToRows, tagRowsProblem,
 } from '../utils/journalTags';
 import TagSplitPicker from './TagSplitPicker';
 
@@ -39,6 +39,9 @@ export function toSplitForm(journal) {
 /** 借方か貸方のどちらかが2行以上あるプリセット（給与を2つの口座へ分けて入れる、など）。簡易フォームでは表せない */
 export const isMultiPreset = (p) =>
   (p?.lines || []).filter((l) => l.side === 'dr').length > 1 || (p?.lines || []).filter((l) => l.side === 'cr').length > 1;
+
+/** 記帳画面（タグ欄が1組）では表せず、複合仕訳の形で開くプリセット。明細が複数か、借方と貸方で別のタグが付いている */
+export const needsSplitForm = (p) => isMultiPreset(p) || presetTagsDiffer(p);
 
 /** プリセットから記帳の初期値を作る。金額が0（都度入力）の行は空欄のまま出し、ここで入れてもらう。
  * 貸借が合っているかは記帳の保存時に確かめる（プリセットの保存時には見ない）。 */
@@ -181,6 +184,9 @@ export default function SplitForm({ initial, date, onSubmit, submitLabel = '保�
           <Text style={{ color: t.tx3, fontSize: 13 }}>
             借方と貸方が一致しないと保存できません。複式簿記では必ず同額になります。
           </Text>
+        ) : null}
+        {filled.some((l) => rowsOf(l).some((r) => r.tagId)) && isCardRepayment(filled, accounts) ? (
+          <Text style={{ color: t.tx3, fontSize: 13 }}>{REPAY_TAG_NOTE}</Text>
         ) : null}
       </Card>
 

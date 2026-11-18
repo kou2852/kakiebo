@@ -162,6 +162,31 @@ export function presetTagState(ps, fixed) {
   return { tagRows: sp.map((x) => ({ tagId: x.tagId, amount: String(x.amount) })), tagRatio: null };
 }
 
+/**
+ * プリセットの借方と貸方に、別々のタグが付いているか（2026-11-14）。
+ * 記帳画面はタグ欄が1組なので、違うときは借方のタグしか入らなかった。片側だけなら違うとはみなさない。
+ */
+export function presetTagsDiffer(p) {
+  const tagsOf = (side) => (p?.lines || []).filter((l) => l.side === side).flatMap(presetLineSplits);
+  const key = (sp) => JSON.stringify(sp.map((s) => [s.tagId, s.amount]).sort());
+  const d = tagsOf('dr');
+  const c = tagsOf('cr');
+  return d.length > 0 && c.length > 0 && key(d) !== key(c);
+}
+
+/**
+ * カードの引き落とし（口座 → カード）か（2026-11-14。ウェブの journalTags と同じ）。ここにタグを付けると、
+ * カードで払ったときのタグと二重に減る。計算は区分どおりで正しいので止めずに注意だけ出す。
+ * @param {{accountId:string, side:'dr'|'cr'}[]} lines
+ */
+export function isCardRepayment(lines, accounts) {
+  const acc = (id) => (accounts || []).find((a) => a.id === id);
+  const isCard = (a) => !!(a && (a.ccClose || a.ccDay || a.ccFrom));
+  return (lines || []).some((l) => l.side === 'dr' && isCard(acc(l.accountId)))
+    && (lines || []).some((l) => l.side === 'cr' && acc(l.accountId)?.type === 'asset');
+}
+export const REPAY_TAG_NOTE = 'カードで払ったときに同じタグを付けていれば、ここでは付けないでください。タグが2回減ります。';
+
 /** 金額を決めていないプリセットのタグ（比率）を、入れた金額に合わせたタグ欄の行にする。 */
 export function ratioRows(ratio, amount) {
   if (!(amount > 0)) return (ratio || []).map((s) => ({ tagId: s.tagId, amount: '' }));
