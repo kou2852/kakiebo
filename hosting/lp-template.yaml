@@ -219,7 +219,7 @@ Resources:
           XSSProtection: { Protection: true, ModeBlock: true, Override: true }
           ContentSecurityPolicy:
             Override: true
-            ContentSecurityPolicy: "default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://pagead2.googlesyndication.com; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://app.kurofukubo.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /_e/csp-report; frame-ancestors 'self'"
+            ContentSecurityPolicy: "default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://pagead2.googlesyndication.com https://*.adtrafficquality.google; frame-src https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://*.adtrafficquality.google https://app.kurofukubo.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /_e/csp-report; frame-ancestors 'self'"
 
   # 段階導入。LP 全ページ用で、まだどのふるまいにも付けていない（DefaultCacheBehavior のコメントを参照）。
   # まず Report-Only。違反はブラウザの開発者ツールのコンソールで見る（report-uri はまだ付けない）。
