@@ -1,5 +1,5 @@
 // allocMove.js の検証。node src/utils/allocMove.check.mjs
-import { moveAlloc, tagLeft } from './allocMove.js';
+import { FREE, moveAlloc, tagLeft } from './allocMove.js';
 
 let ng = 0;
 const ok = (cond, name) => {
@@ -50,6 +50,22 @@ console.log('\n付け替え元のマイナス（内部的な借り入れ）');
 
   const more = moveAlloc(over, { accountId: 'a1', fromId: 't1', toId: 't3', amount: 5000 });
   ok(amt(more, 'a1', 't1') === -25000 && amt(more, 'a1', 't3') === 5000, 'マイナスのタグからさらに付け替えられる');
+}
+
+console.log('\n未配分との付け替え（FREE）');
+{
+  const allocs = [{ accountId: 'a1', tagId: 't1', amount: 30000 }, { accountId: 'a2', tagId: 't1', amount: 7000 }];
+  const inn = moveAlloc(allocs, { accountId: 'a1', fromId: FREE, toId: 't2', amount: 5000 });
+  ok(amt(inn, 'a1', 't2') === 5000 && amt(inn, 'a1', 't1') === 30000, '未配分 → タグ: そのタグだけ増える');
+  ok(sumOf(inn, 'a1') === 35000, '未配分 → タグ: 配分の合計が増える（＝未配分が 5000 減る）');
+  ok(!inn.some((a) => a.tagId === FREE), '未配分の行は作らない');
+
+  const out = moveAlloc(allocs, { accountId: 'a1', fromId: 't1', toId: FREE, amount: 30000 });
+  ok(!out.some((a) => a.accountId === 'a1') && amt(out, 'a2', 't1') === 7000, 'タグ → 未配分: 全額戻すと行が消え、別の口座は変わらない');
+
+  const over = moveAlloc(allocs, { accountId: 'a1', fromId: 't1', toId: FREE, amount: 40000 });
+  ok(amt(over, 'a1', 't1') === -10000, 'タグ → 未配分: 残りを超えるとタグがマイナス');
+  ok(moveAlloc(allocs, { accountId: 'a1', fromId: FREE, toId: FREE, amount: 100 }) === null, '未配分 → 未配分は null');
 }
 
 console.log('\nタグの残り（tagLeft）');

@@ -7,7 +7,7 @@ import { useTheme } from '../../src/theme';
 import { Button, Card, ChipRow, Empty, Field, Input, Screen } from '../../src/components/ui';
 import { faBal } from '../../src/utils/format';
 import { computeTagBalances, tagAllocation } from '../../src/utils/bookkeeping';
-import { moveAlloc, tagLeft } from '../../src/utils/allocMove';
+import { FREE, moveAlloc, tagLeft } from '../../src/utils/allocMove';
 import { useToast } from '../../src/store/ToastProvider';
 
 // 全角数字も受ける。数字以外は落とす
@@ -25,21 +25,23 @@ export default function TagMove() {
   const rows = useMemo(() => tagAllocation(journals, accounts, tags, allocs, wallets), [journals, accounts, tags, allocs, wallets]);
   const flows = useMemo(() => computeTagBalances(journals, accounts).byAccount, [journals, accounts]);
 
-  if (tags.length < 2) return <Screen><Empty text="タグが2つ以上必要です。先にタグを作ってください" /></Screen>;
+  if (!tags.length) return <Screen><Empty text="タグがありません。先にタグを作ってください" /></Screen>;
   if (!rows.length) return <Screen><Empty text="配分できる口座がありません" /></Screen>;
 
   const accId = rows.some((r) => r.account.id === accountId) ? accountId : rows[0].account.id;
+  const row = rows.find((r) => r.account.id === accId);
   const flow = flows[accId] || {};
-  const left = (tagId) => tagLeft(allocs, flow, accId, tagId);
-  // 配分が無いタグからも付け替えられる（マイナス＝他のタグから内部的に借りている状態）
-  const from = tags.some((g) => g.id === fromId) ? fromId : '';
-  const toTags = tags.filter((g) => g.id !== from);
+  const left = (tagId) => (tagId === FREE ? row.free : tagLeft(allocs, flow, accId, tagId));
+  // 選べるのは「未配分」とタグ。配分が無いタグからも付け替えられる（マイナス＝他のタグから内部的に借りている状態）
+  const choices = [{ id: FREE, name: '未配分' }, ...tags];
+  const from = choices.some((g) => g.id === fromId) ? fromId : '';
+  const toTags = choices.filter((g) => g.id !== from);
   const to = toTags.some((g) => g.id === toId) ? toId : '';
 
   const ready = !!(from && to);
   const n = toAmount(amount);
   const next = from && to && n > 0 ? moveAlloc(allocs, { accountId: accId, fromId: from, toId: to, amount: n }) : null;
-  const tagName = (id) => tags.find((g) => g.id === id)?.name || '';
+  const tagName = (id) => choices.find((g) => g.id === id)?.name || '';
 
   const move = () => {
     if (!next) return;
@@ -56,28 +58,28 @@ export default function TagMove() {
           value={accId}
           onChange={(v) => { setAccountId(v); setFromId(''); setToId(''); setAmount(''); }}
         />
-        <Text style={{ color: t.tx3, fontSize: 13 }}>残高 {faBal(rows.find((r) => r.account.id === accId).bal)}</Text>
+        <Text style={{ color: t.tx3, fontSize: 13 }}>残高 {faBal(row.bal)}・未配分 {faBal(row.free)}</Text>
       </Card>
 
-      <Card title="付け替え元のタグ">
+      <Card title="付け替え元">
         <ChipRow
-          options={tags.map((g) => ({ value: g.id, label: g.name }))}
+          options={choices.map((g) => ({ value: g.id, label: g.name }))}
           value={from}
           onChange={(v) => { setFromId(v); setToId(''); setAmount(''); }}
         />
         <Text style={{ color: t.tx3, fontSize: 13 }}>
-          {from ? `${tagName(from)} の残り ${faBal(left(from))}。残りを超えてもかまいません（超えた分はマイナス＝他のタグからの借り）` : '選ぶと、下の表示が変わります。'}
+          {from ? `${tagName(from)} の残り ${faBal(left(from))}。残りを超えてもかまいません（超えた分はマイナス）` : '「未配分」は、口座の残高のうちどのタグにも配分していない分です。'}
         </Text>
       </Card>
 
-      <Card title="付け替え先のタグ">
+      <Card title="付け替え先">
         {from ? (
           <>
             <ChipRow options={toTags.map((g) => ({ value: g.id, label: g.name }))} value={to} onChange={setToId} />
             {to ? <Text style={{ color: t.tx3, fontSize: 13 }}>{tagName(to)} の残り {faBal(left(to))}</Text> : null}
           </>
         ) : (
-          <Text style={{ color: t.tx3, fontSize: 14 }}>上で付け替え元のタグを選ぶと、ここに付け替え先の候補が表示されます。</Text>
+          <Text style={{ color: t.tx3, fontSize: 14 }}>上で付け替え元を選ぶと、ここに付け替え先の候補が表示されます。</Text>
         )}
       </Card>
 
@@ -88,7 +90,7 @@ export default function TagMove() {
         </Field>
         <Button label="残り全額" variant="ghost" disabled={!ready} onPress={() => setAmount(String(Math.max(0, left(from))))} />
         {!ready ? (
-          <Text style={{ color: t.tx3, fontSize: 14 }}>付け替え元と付け替え先のタグを選ぶと、金額を入力でき、付け替え後の配分が表示されます。</Text>
+          <Text style={{ color: t.tx3, fontSize: 14 }}>付け替え元と付け替え先を選ぶと、金額を入力でき、付け替え後の配分が表示されます。</Text>
         ) : null}
         {next ? (
           <View style={{ gap: 4 }}>
