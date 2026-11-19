@@ -51,8 +51,19 @@ const guestOnlyEnv = () => {
   for (const k of ['VITE_ADSENSE_CLIENT', 'VITE_ADSENSE_SLOT']) process.env[k] = prod[k] || '';
 };
 
+// ゲスト専用ビルドの index.html にだけ AdSense の自動広告を入れる（LP の <head> と同じ1行）。
+// AdBanner.jsx は pagead2 のスクリプトが既にあれば読み込まないので二重にならない。
+const guestAutoAds = () => ({
+  name: 'guest-auto-ads',
+  transformIndexHtml(html, ctx) {
+    const client = process.env.VITE_ADSENSE_CLIENT || '';
+    if (!/^ca-pub-\d+$/.test(client) || !ctx.filename.endsWith('index.html')) return html;
+    return html.replace('</head>', `  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}" crossorigin="anonymous"></script>\n  </head>`);
+  },
+});
+
 export default defineConfig(({ mode }) => (mode === 'guest' && guestOnlyEnv(), {
-  plugins: [react(), mobileUpdates(), ...(mode === 'guest' ? [] : [guestPresencePage()])],
+  plugins: [react(), mobileUpdates(), ...(mode === 'guest' ? [guestAutoAds()] : [guestPresencePage()])],
   // ゲスト専用ビルドは kurofukubo.com/app/ に置く（CLI の --base は Git Bash がパスに書き換えるため、ここで指定する）
   ...(mode === 'guest' ? { base: '/app/' } : {}),
   server: {
