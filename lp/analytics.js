@@ -44,10 +44,13 @@
   //   2026-10-01（同日）: iPhoneアプリの節を削除。App Store は hero_appstore だけになり、
   //     アプリへの CTA は 1=ナビ, 2=ヒーロー, 3=本文下, 4=追従バー に戻った。
   // ガイド記事は本文中CTAを utm_content の -mid で判別できる。
+  // 2026-11-21〜: ゲスト版は同じサイトの /app/ に移った。kurofukubo.com/app/ 宛ても同じイベントで数える。
+  function isApp(x) {
+    return x.hostname === 'app.kurofukubo.com' ||
+      (x.hostname === location.hostname && x.pathname.indexOf('/app/') === 0);
+  }
   function ctaList() {
-    return [].filter.call(document.querySelectorAll('a[href]'), function (x) {
-      return x.hostname === 'app.kurofukubo.com';
-    });
+    return [].filter.call(document.querySelectorAll('a[href]'), isApp);
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target;
@@ -82,7 +85,7 @@
       });
       return;
     }
-    if (a.hostname !== 'app.kurofukubo.com') return;
+    if (!isApp(a)) return;
     window.gtag('event', 'cta_app_start', {
       link_url: a.href,
       cta_location: a.dataset.cta || ('cta' + (ctaList().indexOf(a) + 1)),
