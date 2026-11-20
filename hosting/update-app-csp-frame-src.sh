@@ -72,6 +72,9 @@ next.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy = after;
 const back = JSON.parse(JSON.stringify(next));
 back.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy = before;
 if (JSON.stringify(back) !== JSON.stringify(cfg)) throw new Error('CSP 以外が変わっています');
+// 未設定の XSSProtection は取得すると {} で返るが、そのまま送ると必須項目の欠落で拒否される。空のものだけ省く（未設定のまま）
+const sh = next.SecurityHeadersConfig;
+if (sh.XSSProtection && Object.keys(sh.XSSProtection).length === 0) delete sh.XSSProtection;
 fs.writeFileSync(newPath, JSON.stringify(next));
 console.log(etag); console.log(before); console.log(after);
 NODE
