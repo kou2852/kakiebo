@@ -69,6 +69,8 @@ const app = JSON.parse(fs.readFileSync(appPath, 'utf8')).ResponseHeadersPolicyCo
 if (!app || !app.SecurityHeadersConfig) throw new Error('app のポリシーに SecurityHeadersConfig がありません');
 const sec = JSON.parse(JSON.stringify(app.SecurityHeadersConfig));
 delete sec.FrameOptions; // 埋め込みを許すのは frame-ancestors だけで決める
+// 未設定の XSSProtection は取得すると {} で返るが、そのまま送ると必須項目の欠落で拒否される。空のものだけ省く（未設定のまま）
+if (sec.XSSProtection && Object.keys(sec.XSSProtection).length === 0) delete sec.XSSProtection;
 sec.ContentSecurityPolicy = { Override: true, ContentSecurityPolicy: csp };
 const cfg = { Name: name, Comment: '/guest-presence.html and /guest-export.html (framed by kurofukubo.com only)', SecurityHeadersConfig: sec };
 fs.writeFileSync(outPath, JSON.stringify(cfg));

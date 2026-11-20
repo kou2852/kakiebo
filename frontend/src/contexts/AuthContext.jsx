@@ -163,7 +163,8 @@ export function AuthProvider({ children }) {
         checked: localStorage.getItem(PRESENCE_CHECKED_KEY) === '1',
         ask: () => askGuestPresence(`${app}/guest-presence.html`),
         markChecked: () => localStorage.setItem(PRESENCE_CHECKED_KEY, '1'),
-        redirect: () => window.location.replace(`${app}/`),
+        // 本番確認の印（?selftest=1）は移った先にも残す（app 側の配信ログでも自分として除外できるように）
+        redirect: () => window.location.replace(`${app}/${new URLSearchParams(window.location.search).has('selftest') ? '?selftest=1' : ''}`),
         start: () => {
           applyGuestQuery();
           if (!localStorage.getItem(GUEST_KEY)) {
