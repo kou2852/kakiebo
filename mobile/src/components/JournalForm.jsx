@@ -48,7 +48,8 @@ export function toForm(journal, accounts) {
   };
 }
 
-export default function JournalForm({ initial, date, onSubmit, submitLabel = '保存', onDelete, onMultiPreset }) {
+// type: 初めに選んでおく種別（'out' | 'in' | 'mv'）。ホーム画面のウィジェットの「収入」などから来たとき
+export default function JournalForm({ initial, date, type, onSubmit, submitLabel = '保存', onDelete, onMultiPreset }) {
   const t = useTheme();
   const headRef = useTourTarget('entry-head');
   const accountsRef = useTourTarget('entry-accounts');
@@ -57,7 +58,7 @@ export default function JournalForm({ initial, date, onSubmit, submitLabel = '�
   const { accounts, tags, presets, wallets } = useData();
 
   const [f, setF] = useState(() => {
-    const base = initial || { type: 'out', date: date || today(), desc: '', amount: '', drId: '', crId: '' };
+    const base = initial || { type: type || 'out', date: date || today(), desc: '', amount: '', drId: '', crId: '' };
     // 呼び出し元によっては tagId（タグ1つ）で渡してくる。タグ欄の行の形にそろえる
     return { ...base, tagRows: base.tagRows || (base.tagId ? [{ tagId: base.tagId, amount: '' }] : []) };
   });

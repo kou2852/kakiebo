@@ -15,6 +15,9 @@ const MODES = [
   { value: 'retag', label: 'タグ付け替え' },
 ];
 
+// URL の種別 → 入力欄の種別（振替は内部では mv）
+const TYPE_PARAM = { out: 'out', in: 'in', transfer: 'mv' };
+
 export default function JournalEntry() {
   const { save } = useData();
   const entryAd = useEntryAd();
@@ -48,8 +51,21 @@ export default function JournalEntry() {
     }
   }
   useEffect(() => { if (paramDate) router.setParams({ date: undefined }); }, [paramDate, router]);
-  // タブを離れたら日付の指定は捨てる（次に開いたときは今日から始める）
-  useFocusEffect(useCallback(() => () => setPresetDate(''), []));
+  // ホーム画面のウィジェットの「支出・収入・振替」から来たときの種別（?type=out|in|transfer）。日付と同じく受け取ったら消す
+  const paramType = TYPE_PARAM[String(params.type || '')] || '';
+  const [presetType, setPresetType] = useState('');
+  const [takenType, setTakenType] = useState('');
+  if (paramType !== takenType) {
+    setTakenType(paramType);
+    if (paramType) {
+      setPresetType(paramType);
+      setMode('simple');
+      setSeq((n) => n + 1);
+    }
+  }
+  useEffect(() => { if (paramType) router.setParams({ type: undefined }); }, [paramType, router]);
+  // タブを離れたら日付・種別の指定は捨てる（次に開いたときは今日・支出から始める）
+  useFocusEffect(useCallback(() => () => { setPresetDate(''); setPresetType(''); }, []));
 
   const done = async (j) => {
     save('journals', j);
@@ -70,7 +86,7 @@ export default function JournalEntry() {
     >
       {mode === 'simple'
         ? (
-          <JournalForm key={seq} date={presetDate} onSubmit={done}
+          <JournalForm key={seq} date={presetDate} type={presetType} onSubmit={done}
             onMultiPreset={(p) => {
               setSplitInitial(presetToSplitForm(p, presetDate));
               setModeRaw('split');

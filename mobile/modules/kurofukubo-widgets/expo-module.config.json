@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["KurofukuboWidgetsModule"]
+  },
+  "android": {
+    "modules": ["com.kurofukubo.widgets.KurofukuboWidgetsModule"]
+  }
+}

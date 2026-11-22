@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kk_widget_balance_label">残額フォーカス</string>
+  <string name="kk_widget_balance_desc">今月つかえる額と、予算を超えた費目</string>
+  <string name="kk_widget_networth_label">純資産サマリー</string>
+  <string name="kk_widget_networth_desc">純資産と前月からの増減、今月の収支</string>
+  <string name="kk_widget_quick_label">記帳ショートカット</string>
+  <string name="kk_widget_quick_desc">支出・収入・振替をすぐ記帳</string>
+  <string name="kk_widget_budget_label">予算ミニ一覧</string>
+  <string name="kk_widget_budget_desc">今月の予算の残りと、消化の進んだ3費目</string>
+</resources>

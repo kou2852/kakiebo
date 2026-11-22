@@ -11,8 +11,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.kurofukubo.app",
+      "appleTeamId": "8YQV2UZV2D",
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.security.application-groups": ["group.com.kurofukubo.app"]
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -150,7 +152,8 @@
             }
           ]
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "owner": "pokupoku_x_x_x",
     "extra": {

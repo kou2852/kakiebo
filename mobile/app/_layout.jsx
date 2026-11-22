@@ -21,6 +21,7 @@ import KeyboardDone from '../src/components/KeyboardDone';
 import HelpTitle from '../src/components/HelpTitle';
 import NotificationSync from '../src/store/NotificationSync';
 import TrackSync from '../src/store/TrackSync';
+import WidgetSync from '../src/store/WidgetSync';
 import UpdatePrompt from '../src/components/UpdatePrompt';
 import { TourProvider } from '../src/store/TourProvider';
 import Tour from '../src/components/Tour';
@@ -192,6 +193,7 @@ export default function RootLayout() {
           <OnboardingProvider>
           <NotificationSync />
           <TrackSync />
+          <WidgetSync />
           <TourProvider>
             {/* オンボーディングは AppLock の内側に置く。外に出すとロック画面の上に出てしまう。 */}
             <AppLock>

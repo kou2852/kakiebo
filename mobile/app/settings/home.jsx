@@ -5,12 +5,14 @@ import { useTheme } from '../../src/theme';
 import { Button, Card, Screen, sep } from '../../src/components/ui';
 import { setHomeLayout, useHomeLayout } from '../../src/store/homeLayout';
 import { DEFAULT_LAYOUT, HOME_ITEMS, moveItem, toggleItem } from '../../src/utils/homeLayout';
+import { setWidgetHideAmounts, useWidgetPrefs } from '../../src/store/widgetPrefs';
 
 const META = Object.fromEntries(HOME_ITEMS.map((x) => [x.id, x]));
 
 export default function HomeLayoutSettings() {
   const t = useTheme();
   const layout = useHomeLayout();
+  const widget = useWidgetPrefs();
 
   const arrow = (label, onPress, disabled) => (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityLabel={label}
@@ -43,6 +45,16 @@ export default function HomeLayoutSettings() {
         })}
       </Card>
       <Button label="初期の並びに戻す" variant="ghost" onPress={() => setHomeLayout(DEFAULT_LAYOUT)} />
+      <Text style={{ color: t.tx2, fontSize: 14, lineHeight: 21 }}>
+        ホーム画面のウィジェット（端末のホーム画面に置く小窓）の設定です。ホーム画面は人に見られやすいので、金額を伏せられます。割合や件数は出したままです。
+      </Text>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+          <Text style={{ color: t.tx, fontSize: 16, flex: 1 }}>ウィジェットの金額を隠す</Text>
+          <Switch value={widget.hide} onValueChange={setWidgetHideAmounts}
+            trackColor={{ true: t.ac }} accessibilityLabel="ウィジェットの金額を隠す" />
+        </View>
+      </Card>
     </Screen>
   );
 }
