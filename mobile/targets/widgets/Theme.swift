@@ -43,6 +43,7 @@ enum Links {
   static let budgets = URL(string: "kurofukubo://manage/budgets")!
   static let dashboard = URL(string: "kurofukubo:///")!
   static let reports = URL(string: "kurofukubo://reports")!
+  static let scan = URL(string: "kurofukubo://scan")!
   static func record(_ type: String) -> URL { URL(string: "kurofukubo://journal?type=\(type)")! }
 }
 

@@ -341,6 +341,54 @@ struct BudgetWidget: Widget {
   }
 }
 
+// MARK: - 5・6. ロック画面の丸（記帳・レシート）
+// ロック画面の丸は押し先を1つしか持てないので、記帳とレシートを別のウィジェットにする（2026-11-04 決定）。
+// データは一切出さない。
+
+struct LockProvider: TimelineProvider {
+  func placeholder(in context: Context) -> Entry { Entry(date: Date(), snap: nil) }
+  func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(placeholder(in: context)) }
+  func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+    completion(Timeline(entries: [placeholder(in: context)], policy: .never))
+  }
+}
+
+struct LockCircle: View {
+  let icon: String
+  let label: String
+
+  var body: some View {
+    ZStack {
+      AccessoryWidgetBackground()
+      Image(systemName: icon).font(.system(size: 22, weight: .semibold))
+    }
+    .accessibilityLabel(label)
+    .containerBackground(.clear, for: .widget)
+  }
+}
+
+struct LockRecordWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "KkLockRecord", provider: LockProvider()) { _ in
+      LockCircle(icon: "square.and.pencil", label: "記帳する").widgetURL(Links.record)
+    }
+    .configurationDisplayName("記帳する")
+    .description("ロック画面から記帳の画面を開きます")
+    .supportedFamilies([.accessoryCircular])
+  }
+}
+
+struct LockScanWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "KkLockScan", provider: LockProvider()) { _ in
+      LockCircle(icon: "camera", label: "レシートを撮る").widgetURL(Links.scan)
+    }
+    .configurationDisplayName("レシートを撮る")
+    .description("ロック画面からレシートの撮影を開きます")
+    .supportedFamilies([.accessoryCircular])
+  }
+}
+
 @main
 struct KurofukuboWidgets: WidgetBundle {
   var body: some Widget {
@@ -348,5 +396,7 @@ struct KurofukuboWidgets: WidgetBundle {
     NetWorthWidget()
     QuickWidget()
     BudgetWidget()
+    LockRecordWidget()
+    LockScanWidget()
   }
 }
