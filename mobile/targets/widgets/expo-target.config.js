@@ -4,7 +4,8 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = (config) => ({
   type: 'widget',
-  name: 'KurofukuboWidgets',
+  // JS とつなぐ Pod（modules/kurofukubo-widgets）が KurofukuboWidgets なので、同じ名前にしない（モジュール名が衝突してビルドが落ちる）
+  name: 'KurofukuboWidgetExtension',
   // bundle identifier は com.kurofukubo.app.widgets になる
   bundleIdentifier: '.widgets',
   // 押す場所ごとに開く先を分けるボタン（Button(intent:)）は iOS 17 から
