@@ -76,3 +76,6 @@ mobile/android
 mobile/ios
 # ↑ 末尾に / を付けない。付けるとフォルダ自体は送られ（中身だけ外れ）、空の android があると
 #   EAS が「既にある」とみなして使い回す恐れがある。
+
+# 管理アプリ(Windows)のインストーラー（数百MB。iOS のビルドに不要）
+scripts/admin/desktop/release/
