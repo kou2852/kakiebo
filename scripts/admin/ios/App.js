@@ -47,8 +47,10 @@ export default function App() {
           onMessage={onMessage}
           // 画面の外へは移動しない。https のリンクだけ Safari で開く
           onShouldStartLoadWithRequest={(req) => {
-            if (req.url.startsWith(BASE) || req.url === 'about:blank') return true;
-            if (req.url.startsWith('https://')) Linking.openURL(req.url);
+            // 起動時の読み込みは末尾の / が無い形で来ることがあるので、Origin で比べる
+            if (req.url === 'about:blank' || req.url === BASE.slice(0, -1) || req.url.startsWith(BASE)) return true;
+            // Safari で開くのは利用者がリンクを押したときだけ（読み込みや再読み込みを外へ出さない）
+            if (req.navigationType === 'click' && req.url.startsWith('https://')) Linking.openURL(req.url);
             return false;
           }}
           javaScriptCanOpenWindowsAutomatically={false}
