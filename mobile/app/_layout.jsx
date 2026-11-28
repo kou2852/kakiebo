@@ -29,6 +29,9 @@ import { OnboardingProvider } from '../src/store/OnboardingProvider';
 import Onboarding from '../src/components/Onboarding';
 import HomeIntro from '../src/components/HomeIntro';
 
+// ウィジェットやショートカットの URL で scan・manage/budgets などを直接開いたときも、下にタブを置いて戻れるようにする
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
 // スプラッシュは既定だと最初の描画と同時に消える。起動が速い端末では一瞬すぎて
 // 何が出たのか分からないので、自動で消えるのを止めて最低表示時間を持たせる。
 SplashScreen.preventAutoHideAsync().catch(() => {});

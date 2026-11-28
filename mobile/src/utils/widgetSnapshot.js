@@ -11,6 +11,8 @@ export const MASK = '¥•••••';
 
 const sign = (n) => (n > 0 ? 1 : n < 0 ? -1 : 0);
 const pct = (used, budget) => Math.round((used / budget) * 100);
+// 数値でない値（NaN・Infinity）は JSON で null になり、ウィジェット側で読めなくなるので 0 にする
+const fin = (n) => (Number.isFinite(n) ? n : 0);
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** 超えた費目の名前を「通信費・食費が予算超過」の形に。入りきらない分は「ほかN件」にまとめる */
@@ -50,9 +52,9 @@ export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, 
       has: true,
       remaining: money(fa(total - used)),
       over: used > total,
-      remainingRate: Math.max(0, Math.min(100, Math.round(((total - used) / total) * 100))),
+      remainingRate: fin(Math.max(0, Math.min(100, Math.round(((total - used) / total) * 100)))),
       overText: overText(ranked.filter((c) => c.used > c.budget).map((c) => c.name)),
-      rows: ranked.slice(0, 3).map((c) => ({ id: c.id, name: c.name, rate: pct(c.used, c.budget), over: c.used > c.budget })),
+      rows: ranked.slice(0, 3).map((c) => ({ id: String(c.id), name: String(c.name ?? ''), rate: fin(pct(c.used, c.budget)), over: c.used > c.budget })),
     }
     : { has: false };
 
@@ -67,7 +69,7 @@ export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, 
     value: money(faBal(net)),
     delta: money(fas(delta)),
     deltaSign: sign(delta),
-    history: trend,
+    history: trend.map(fin),
     monthly: money(fas(monthly)),
     monthlySign: sign(monthly),
   };

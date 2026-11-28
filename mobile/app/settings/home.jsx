@@ -6,6 +6,7 @@ import { Button, Card, Screen, sep } from '../../src/components/ui';
 import { setHomeLayout, useHomeLayout } from '../../src/store/homeLayout';
 import { DEFAULT_LAYOUT, HOME_ITEMS, moveItem, toggleItem } from '../../src/utils/homeLayout';
 import { setWidgetHideAmounts, useWidgetPrefs } from '../../src/store/widgetPrefs';
+import { useWidgetStatus } from '../../src/store/WidgetSync';
 
 const META = Object.fromEntries(HOME_ITEMS.map((x) => [x.id, x]));
 
@@ -13,6 +14,7 @@ export default function HomeLayoutSettings() {
   const t = useTheme();
   const layout = useHomeLayout();
   const widget = useWidgetPrefs();
+  const widgetStatus = useWidgetStatus();
 
   const arrow = (label, onPress, disabled) => (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityLabel={label}
@@ -54,6 +56,7 @@ export default function HomeLayoutSettings() {
           <Switch value={widget.hide} onValueChange={setWidgetHideAmounts}
             trackColor={{ true: t.ac }} accessibilityLabel="ウィジェットの金額を隠す" />
         </View>
+        <Text style={{ color: t.tx2, fontSize: 13, paddingTop: 4 }}>ウィジェットへの連携: {widgetStatus}</Text>
       </Card>
     </Screen>
   );
