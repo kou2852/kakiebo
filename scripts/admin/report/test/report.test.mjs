@@ -342,3 +342,91 @@ test('LP のビーコンは app 側と同じ出来事として数え、LP のペ
   assert.deepEqual(total, { guest_start: 2, guest_first: 1 }); // app 1 + LP 1。ボットと自分は数えない
   assert.equal(cspReports, 1);
 });
+
+// ── ログの日ごとのまとめ（collect.mjs） ──
+import { gzipSync as gz, gunzipSync } from 'node:zlib';
+import { readLogs, bundleKey, isClosedDay } from '../src/collect.mjs';
+import { LP_LOG as LP, lpBeaconLines as pickLp } from '../src/metrics.mjs';
+
+/** S3 の代わり。キー → gzip 済みの中身。呼ばれた命令を数える */
+function fakeS3(objects, { failPut = false } = {}) {
+  const calls = { list: 0, get: 0, put: 0 };
+  return {
+    calls, objects,
+    async send(c) {
+      const n = c.constructor.name;
+      if (n === 'ListObjectsV2Command') {
+        calls.list++;
+        return { Contents: Object.keys(objects).filter((k) => k.startsWith(c.input.Prefix)).sort().map((Key) => ({ Key })), IsTruncated: false };
+      }
+      if (n === 'GetObjectCommand') {
+        calls.get++;
+        const b = objects[c.input.Key];
+        if (!b) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+        return { Body: { transformToByteArray: async () => b } };
+      }
+      if (n === 'PutObjectCommand') {
+        calls.put++;
+        if (failPut) throw Object.assign(new Error('denied'), { name: 'AccessDenied' });
+        objects[c.input.Key] = c.input.Body;
+        return {};
+      }
+      throw new Error(n);
+    },
+  };
+}
+const APP_DIST = 'E32HZNCIT2MXUM';
+const logFile = (prefix, dist, d, h, rows) => [`${prefix}${dist}.${d}-${h}.abc.gz`, gz('#Version: 1.0\n#Fields: x\n' + rows.map(line).join('\n') + '\n')];
+const NOW = Date.parse('2026-11-15T03:00:00Z');
+const DAYS = ['2026-11-15', '2026-11-14', '2026-11-13', '2026-11-12'];
+const sample = () => Object.fromEntries(DAYS.flatMap((d, i) => [
+  logFile('app/', APP_DIST, d, '01', [{ date: d, time: '01:00:00', ip: `1.0.0.${i}`, uri: '/' }]),
+  logFile('app/', APP_DIST, d, '02', [{ date: d, time: '02:00:00', ip: `2.0.0.${i}`, uri: '/' }]),
+  // LP: トップの閲覧（数えない）とビーコン（数える）
+  logFile(LP.prefix, LP.distributionId, d, '03', [
+    { date: d, time: '03:00:00', ip: `3.0.0.${i}`, uri: '/' },
+    { date: d, time: '03:00:01', ip: `3.0.0.${i}`, uri: '/_e/guest_start', method: 'POST' },
+  ]),
+]));
+// 今の本番（7b13713）と同じ読み方: 全ファイルを読み、LP はビーコンの行だけ
+const plainTexts = (objects) => Object.entries(objects).filter(([k]) => !k.includes('/bundles/'))
+  .map(([k, b]) => { const t = gunzipSync(b).toString('utf8'); return k.startsWith(LP.prefix) ? pickLp(t) : t; });
+const rowsOf = (texts) => parseLogs(texts, new Set(DAYS)).rows.map((r) => `${r.date} ${r.time} ${r.ip} ${r.uri}`).sort();
+
+test('締まるのは UTC で2日前まで（今日と昨日はまだログが届く）', () => {
+  assert.equal(isClosedDay('2026-11-13', NOW), true);
+  assert.equal(isClosedDay('2026-11-14', NOW), false);
+  assert.equal(isClosedDay('2026-11-15', NOW), false);
+});
+
+test('まとめを作っても読み直しても、集計に渡る行は全ファイルを読んだときと同じ（LP はビーコンだけ）', async () => {
+  const s3 = fakeS3(sample());
+  const plain = rowsOf(plainTexts(s3.objects));
+  assert.equal(plain.filter((r) => r.endsWith('/_e/guest_start')).length, 4);
+  assert.equal(plain.filter((r) => r.includes(' 3.0.0.') && r.endsWith(' /')).length, 0);
+  assert.deepEqual(rowsOf(await readLogs(DAYS, s3, NOW)), plain);
+  // 締まった2日 × 配信2つだけまとめができる。今日と昨日は作らない
+  assert.equal(s3.calls.put, 4);
+  for (const d of ['2026-11-13', '2026-11-12']) for (const dist of [APP_DIST, LP.distributionId]) assert.ok(s3.objects[bundleKey(dist, d)]);
+  assert.ok(!s3.objects[bundleKey(APP_DIST, '2026-11-14')]);
+
+  // 2回目: 締まった日はまとめ1つずつ（2日×2配信）＋今日と昨日の元のファイル（2日×3）。保存はしない
+  s3.calls.get = 0; s3.calls.put = 0;
+  assert.deepEqual(rowsOf(await readLogs(DAYS, s3, NOW)), plain);
+  assert.equal(s3.calls.get, 4 + 6);
+  assert.equal(s3.calls.put, 0);
+});
+
+test('まとめを保存できなくても本文は返す', async () => {
+  const s3 = fakeS3(sample(), { failPut: true });
+  const warn = console.warn; console.warn = () => {};
+  try { assert.deepEqual(rowsOf(await readLogs(DAYS, s3, NOW)), rowsOf(plainTexts(sample()))); } finally { console.warn = warn; }
+});
+
+test('元のファイルが無い締まった日は、空のまとめを保存しない。アプリのログが1件も無ければ失敗にする', async () => {
+  const s3 = fakeS3(Object.fromEntries([logFile('app/', APP_DIST, '2026-11-15', '01', [{ date: '2026-11-15', time: '01:00:00', ip: '1.1.1.1', uri: '/' }])]));
+  await readLogs(['2026-11-15', '2026-11-12'], s3, NOW);
+  assert.equal(s3.calls.put, 0);
+  const lpOnly = fakeS3(Object.fromEntries([logFile(LP.prefix, LP.distributionId, '2026-11-12', '01', [{ date: '2026-11-12', time: '01:00:00', ip: '1.1.1.1', uri: '/_e/x' }])]));
+  await assert.rejects(readLogs(['2026-11-12'], lpOnly, NOW), /1件も見つかりません/);
+});

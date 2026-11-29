@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >-
   kurofukubo 管理用 Discord 定時レポート（10:00 / 18:00 JST）。
-  アプリ本体（kakeibo-saas-prod）とは別スタック。本番リソースは読むだけで、何も書き換えない。
+  アプリ本体（kakeibo-saas-prod）とは別スタック。本番リソースは読むだけ。書き込みは送信済みの記録（SSM）と、ログの日ごとのまとめ（app/bundles/）だけ。
 
 # デプロイ（本番への干渉。毎回ユーザーの許可を取ってから）:
 #   cd scripts/admin/report
@@ -126,6 +126,10 @@ Resources:
               Resource:
                 - !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}*
                 - !Sub arn:aws:s3:::${LogBucket}/lp/*
+            # 締まった日のログの日ごとのまとめ（report/src/collect.mjs の closedDayText）。S3 に書けるのはここだけ
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub arn:aws:s3:::${LogBucket}/${LogPrefix}bundles/*
             # 登録ユーザー数とメール送信設定。属性は sub しか要求しない
             - Effect: Allow
               Action:
