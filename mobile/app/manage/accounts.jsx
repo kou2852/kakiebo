@@ -15,6 +15,7 @@ import { isHidden, selectable } from '../../src/utils/hiddenAccounts';
 import SwipeRow from '../../src/components/SwipeRow';
 import { useToast } from '../../src/store/ToastProvider';
 import { canHaveOpening, hasOpening, openingJournal } from '../../src/utils/openingBalance';
+import { renamedJournals } from '../../src/utils/renameDesc';
 import LaterOpening from '../../src/components/LaterOpening';
 import ReorderList, { ReorderToggle } from '../../src/components/ReorderList';
 import { setListOrder, useListOrder } from '../../src/store/listOrder';
@@ -113,6 +114,10 @@ export default function Accounts() {
     const intents = [upsert('accounts', {
       ...prev, id, name, code, type: editing.type, hidden: editing.hidden ? 1 : 0, ...cc,
     })];
+    // 自動で作った摘要（開始残高（○○）・クレカ返済: ○○ など）は、作った時点の名前を文字で持つ。名前を変えたら一緒に直す
+    if (editing.id) {
+      for (const j of renamedJournals(journals, id, prev.name, name)) intents.push(upsert('journals', j));
+    }
 
     // 開始残高。資産は (借)新科目/(貸)元入金、負債（既にある借金）は (借)元入金/(貸)新科目。
     // ⚠ 相手科目が無いと貸借が合わない。元入金は既定科目なので通常あるが、

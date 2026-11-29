@@ -4,6 +4,7 @@ import { faBal, fas, uid, ACCOUNT_TYPES, today } from '../../utils/format';
 import { CODE_BASE, EQUITY_ID, nextCode } from '../../utils/accountCode';
 import { calcBalances, accountBalance, isInvestmentAsset } from '../../utils/bookkeeping';
 import { lastClosingDate } from '../../utils/creditCard';
+import { renamedJournals } from '../../utils/renameDesc';
 import { useToast } from '../Common/Toast';
 import InfoTip from '../Common/InfoTip';
 import Modal from '../Common/Modal';
@@ -12,7 +13,7 @@ import Modal from '../Common/Modal';
 const CREATE_PL = '__create_pl__';
 
 export default function AccountModal({ open, onClose, editId, defaultType, prefill }) {
-  const { accounts, journals, wallets, presets, addAccount, updateAccount, addJournal, saveWallets } = useData();
+  const { accounts, journals, wallets, presets, addAccount, updateAccount, addJournal, updateJournal, saveWallets } = useData();
   const toast = useToast();
 
   const [name, setName] = useState('');
@@ -227,7 +228,10 @@ export default function AccountModal({ open, onClose, editId, defaultType, prefi
     try {
       let targetId = editId;
       if (editId) {
+        // 自動で作った摘要（開始残高（○○）・クレカ返済: ○○ など）は、作った時点の名前を文字で持つ。名前を変えたら一緒に直す
+        const renamed = renamedJournals(journals, editId, editing?.name, data.name);
         await updateAccount(editId, data);
+        for (const j of renamed) await updateJournal(j.id, { desc: j.desc });
       } else {
         const created = await addAccount(data);
         targetId = created.id;

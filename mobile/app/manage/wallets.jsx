@@ -13,6 +13,7 @@ import { isHidden, selectable } from '../../src/utils/hiddenAccounts';
 import { isCreditCard, lastClosingDate } from '../../src/utils/creditCard';
 import { useToast } from '../../src/store/ToastProvider';
 import { adjustJournal, canHaveOpening, hasOpening, openingJournal, redatedCardOpening } from '../../src/utils/openingBalance';
+import { renamedJournals } from '../../src/utils/renameDesc';
 import { accountBalance, calcBalances, isInvestmentAsset } from '../../src/utils/bookkeeping';
 import { faBal } from '../../src/utils/format';
 import LaterOpening from '../../src/components/LaterOpening';
@@ -150,13 +151,20 @@ export default function Wallets() {
     // カード設定は作り直す（外した設定を残さない。accounts.jsx と同じ）。ほかの項目は引き継ぐ
     // eslint-disable-next-line no-unused-vars
     const { ccClose, ccDay, ccDelay, ccFrom, ...prev } = linked;
-    const account = { ...prev, ...cc };
+    // カードの名前は科目の名前にも入れる（2026-11-29）。仕訳の借方・貸方は科目の名前で出るため、
+    // 口座の名前だけ変えると仕訳が古い名前のまま残っていた。カードの科目はそのカード専用なので、ほかに響かない。
+    const account = { ...prev, name, ...cc };
+    // 自動で作った摘要（開始残高（○○）・クレカ返済: ○○ など）も新しい名前に。下の締め日の付け替えも直した摘要で行う
+    const renamed = renamedJournals(journals, linked.id, linked.name, name);
+    const byId = new Map(renamed.map((j) => [j.id, j]));
+    const js = renamed.length ? journals.map((j) => byId.get(j.id) || j) : journals;
     const intents = [
       upsert('wallets', { ...wallets.find((w) => w.id === editing.id), id: editing.id || uid(), name, accountId: linked.id }),
       upsert('accounts', account),
+      ...renamed.map((j) => upsert('journals', j)),
     ];
     // 締め日を初めて入れたら、オンボーディングで今日の日付に入れたカードの額を直前の締め日へ移す（次回の引落に乗せる）
-    const moved = !linked.ccClose && cc.ccClose ? redatedCardOpening(account, journals) : null;
+    const moved = !linked.ccClose && cc.ccClose ? redatedCardOpening(account, js) : null;
     if (moved) intents.push(upsert('journals', moved));
     if (laterOpening) {
       const j = openingJournal({ account, input: editing.opening, journals, accounts, todayStr: today(), newId: uid });
