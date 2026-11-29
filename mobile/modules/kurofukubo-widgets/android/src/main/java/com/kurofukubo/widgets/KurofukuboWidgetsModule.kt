@@ -6,7 +6,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.runBlocking
 
-// アプリ（src/store/WidgetSync.jsx）からウィジェットの中身を受け取って保存し、4種類すべてを描き直す。
+// アプリ（src/store/WidgetSync.jsx）からウィジェットの中身を受け取って保存し、5種類すべてを描き直す。
 // ウィジェットは帳簿（SQLite）を直接読まない。アプリが作った値だけを見る。
 class KurofukuboWidgetsModule : Module() {
   private val context: Context
@@ -27,9 +27,10 @@ class KurofukuboWidgetsModule : Module() {
   }
 
   private fun updateAll(context: Context) = runBlocking {
-    BalanceWidget().updateAll(context)
-    NetWorthWidget().updateAll(context)
-    QuickWidget().updateAll(context)
     BudgetWidget().updateAll(context)
+    NetWorthWidget().updateAll(context)
+    PurposeWidget().updateAll(context)
+    SpendWidget().updateAll(context)
+    QuickWidget().updateAll(context)
   }
 }

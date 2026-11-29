@@ -4,7 +4,7 @@
 //
 // ・期間はホームの既定「今日」と同じ（今月1日〜今日）。予算は1ヶ月分。
 // ・金額の書き方はアプリと同じ（fa / faBal / fas）。「金額を隠す」なら MASK に置き換える（割合は出す）。
-import { accountBalance, balanceSheet, calcBalances, filterByPeriod, getPeriodRange, netWorthTrend } from './bookkeeping.js';
+import { accountBalance, balanceSheet, calcBalances, filterByPeriod, getPeriodRange, isCashAccount, isInvestmentAsset, netWorthTrend, tagAllocation } from './bookkeeping.js';
 import { fa, faBal, fas, ymd } from './format.js';
 
 export const MASK = '¥•••••';
@@ -23,7 +23,7 @@ export function overText(names, max = 2) {
   return `${shown}${rest > 0 ? `ほか${rest}件` : ''}が予算超過`;
 }
 
-export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, now = new Date()) {
+export function widgetSnapshot({ budgets, accounts, journals, tags = [], allocs = [], wallets = [], hidden = false }, now = new Date()) {
   const day = ymd(now);
   const ym = now.getFullYear() * 100 + now.getMonth() + 1;
   const money = (s) => (hidden ? MASK : s);
@@ -54,7 +54,7 @@ export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, 
       over: used > total,
       remainingRate: fin(Math.max(0, Math.min(100, Math.round(((total - used) / total) * 100)))),
       overText: overText(ranked.filter((c) => c.used > c.budget).map((c) => c.name)),
-      rows: ranked.slice(0, 3).map((c) => ({ id: String(c.id), name: String(c.name ?? ''), rate: fin(pct(c.used, c.budget)), over: c.used > c.budget })),
+      rows: ranked.slice(0, 4).map((c) => ({ id: String(c.id), name: String(c.name ?? ''), rate: fin(pct(c.used, c.budget)), over: c.used > c.budget })),
     }
     : { has: false };
 
@@ -72,6 +72,40 @@ export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, 
     history: trend.map(fin),
     monthly: money(fas(monthly)),
     monthlySign: sign(monthly),
+    // 資産の区分ごとの合計（中サイズの内訳）。帯の長さは value の比で決める
+    parts: netParts(journals, accounts, day).map((p) => ({ label: p.label, value: fin(Math.abs(p.value)), text: money(faBal(p.value)) })),
+  };
+
+  // ── 目的別のお金（タグの配分）。投資用の口座は除く（ホームの「資産の使いみち」と同じ）
+  const alloc = tagAllocation(journals.filter((x) => x.date <= day), accounts, tags, allocs, wallets)
+    .filter((x) => !isInvestmentAsset(x.account));
+  const byTag = new Map();
+  alloc.forEach((x) => x.items.forEach((i) => {
+    const cur = byTag.get(i.tagId) || { name: i.name, color: i.color, value: 0 };
+    cur.value += i.amount;
+    byTag.set(i.tagId, cur);
+  }));
+  const tagRows = [...byTag.values()].filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  const free = alloc.reduce((sum, x) => sum + Math.max(0, x.free), 0);
+  // 4件まで。入りきらないタグは「ほか」にまとめる
+  const shownTags = tagRows.length > 4 ? [...tagRows.slice(0, 3), { name: `ほか${tagRows.length - 3}件`, color: '#9aa5a8', value: tagRows.slice(3).reduce((a, x) => a + x.value, 0) }] : tagRows;
+  const purposes = {
+    has: tagRows.length > 0,
+    count: tagRows.length,
+    items: shownTags.map((x) => ({ name: x.name, color: x.color, value: fin(x.value), text: money(faBal(x.value)) })),
+    free: { value: fin(free), text: money(faBal(free)) },
+  };
+
+  // ── 支出の内訳（今月の上位3費目）
+  const spends = accounts.filter((a) => a.type === 'expense')
+    .map((a) => ({ name: a.name, value: accountBalance(a.id, accounts, flow) }))
+    .filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  const spendTotal = spends.reduce((a, x) => a + x.value, 0);
+  const spend = {
+    has: spends.length > 0,
+    total: money(fa(spendTotal)),
+    totalValue: fin(spendTotal),
+    top: spends.slice(0, 3).map((x) => ({ name: String(x.name ?? ''), value: fin(x.value), text: money(fa(x.value)) })),
   };
 
   // ── 今日の記帳（記帳ショートカット）。件数は取引日が今日の仕訳、時刻は今日いちばん後に記帳した仕訳
@@ -80,7 +114,35 @@ export function widgetSnapshot({ budgets, accounts, journals, hidden = false }, 
     .map((j) => (j.createdAt ? new Date(j.createdAt) : null))
     .filter((d) => d && !Number.isNaN(d.getTime()) && ymd(d) === day)
     .sort((a, b) => b - a);
-  const quick = { todayCount: todays.length, lastTime: created.length ? hhmm(created[0]) : '' };
+  // 今月、記帳した日（取引日で数える）と、今日（記帳が無ければ昨日）から続けて記帳した日数
+  const days = [...new Set(journals.filter((j) => j.date >= start && j.date <= day).map((j) => Number(j.date.slice(8, 10))))].sort((a, b) => a - b);
+  const quick = { todayCount: todays.length, lastTime: created.length ? hhmm(created[0]) : '', days, streak: streakOf(journals, now) };
 
-  return { v: 1, updatedAt: now.toISOString(), day, ym, hidden: !!hidden, budget, netWorth, quick };
+  return { v: 2, updatedAt: now.toISOString(), day, ym, hidden: !!hidden, budget, netWorth, quick, purposes, spend };
+}
+
+/** 資産の区分（現金・預金／投資／その他の資産）と負債の合計。0 の区分は出さない */
+function netParts(journals, accounts, day) {
+  const bal = calcBalances(journals.filter((j) => j.date <= day), accounts);
+  const sum = (pred) => accounts.filter(pred).reduce((s, a) => s + accountBalance(a.id, accounts, bal), 0);
+  const cash = sum((a) => isCashAccount(a));
+  const invest = sum((a) => a.type === 'asset' && !isCashAccount(a) && isInvestmentAsset(a));
+  const other = sum((a) => a.type === 'asset' && !isCashAccount(a) && !isInvestmentAsset(a));
+  const debt = sum((a) => a.type === 'liability');
+  return [
+    { label: '現金・預金', value: cash },
+    { label: '投資', value: invest },
+    { label: 'その他の資産', value: other },
+    { label: '負債', value: -debt },
+  ].filter((p) => Math.round(p.value) !== 0);
+}
+
+/** 今日（今日の記帳が無ければ昨日）からさかのぼって、続けて記帳した日数 */
+function streakOf(journals, now) {
+  const dates = new Set(journals.map((j) => j.date));
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!dates.has(ymd(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (dates.has(ymd(d)) && n < 366) { n += 1; d.setDate(d.getDate() - 1); }
+  return n;
 }

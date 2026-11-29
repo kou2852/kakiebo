@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- ウィジェットを選ぶ画面に並ぶ5つの種類（iOS の configurationDisplayName / description と同じ文言） -->
 <resources>
-  <string name="kk_widget_balance_label">残額フォーカス</string>
-  <string name="kk_widget_balance_desc">今月つかえる額と、予算を超えた費目</string>
-  <string name="kk_widget_networth_label">純資産サマリー</string>
-  <string name="kk_widget_networth_desc">純資産と前月からの増減、今月の収支</string>
-  <string name="kk_widget_quick_label">記帳ショートカット</string>
-  <string name="kk_widget_quick_desc">支出・収入・振替をすぐ記帳</string>
-  <string name="kk_widget_budget_label">予算ミニ一覧</string>
-  <string name="kk_widget_budget_desc">今月の予算の残りと、消化の進んだ3費目</string>
+  <string name="kk_widget_budget_label">今月の予算</string>
+  <string name="kk_widget_budget_desc">あといくら使えるか、予算を超えた費目</string>
+  <string name="kk_widget_networth_label">純資産</string>
+  <string name="kk_widget_networth_desc">資産から負債を引いた額と、その推移・内訳</string>
+  <string name="kk_widget_purpose_label">目的別のお金</string>
+  <string name="kk_widget_purpose_desc">タグごとに分けたお金と、まだ分けていない額</string>
+  <string name="kk_widget_spend_label">支出の内訳</string>
+  <string name="kk_widget_spend_desc">今月、何にいちばん使ったか</string>
+  <string name="kk_widget_quick_label">記帳</string>
+  <string name="kk_widget_quick_desc">ワンタップで記帳の画面へ。続けて記帳できているかも見える</string>
 </resources>

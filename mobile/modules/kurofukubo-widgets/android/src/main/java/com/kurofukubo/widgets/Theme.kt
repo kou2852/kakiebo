@@ -38,6 +38,16 @@ object Kk {
   val blueSoft = dn(0xFFE6ECFA, 0xFF252E42)
   val neutralSoft = dn(0xFFEEF1F2, 0xFF2C3335)
   val white = ColorProvider(Color.White)
+  val amber = dn(0xFFB7791F, 0xFFE2A94F)
+  val amberSoft = dn(0xFFFBF0DC, 0xFF3A3020)
+  /** 純資産の区分・支出の内訳の色（並び順に使う） */
+  val palette = listOf(green, blue, amber, red)
+
+  /** タグの色（"#6090d8"）。読めなければ灰色 */
+  fun hex(s: String): ColorProvider = runCatching { ColorProvider(Color(android.graphics.Color.parseColor(s))) }.getOrElse { sub }
+
+  fun sign(n: Int) = if (n > 0) green else if (n < 0) red else sub
+  fun signSoft(n: Int) = if (n > 0) greenSoft else if (n < 0) redSoft else neutralSoft
 
   fun style(size: Float, color: ColorProvider = text, medium: Boolean = false) =
     TextStyle(color = color, fontSize = size.sp, fontWeight = if (medium) FontWeight.Medium else FontWeight.Normal)
@@ -53,6 +63,7 @@ object Links {
   const val BUDGETS = "kurofukubo://manage/budgets"
   const val DASHBOARD = "kurofukubo:///"
   const val REPORTS = "kurofukubo://reports"
+  const val SCAN = "kurofukubo://scan"
   fun record(type: String) = "kurofukubo://journal?type=$type"
 
   fun open(context: Context, url: String): Action = actionStartActivity(

@@ -32,6 +32,19 @@ enum Kk {
   static let blue = Color(light: 0xFF526DA5, dark: 0xFF8FA8DD)
   static let blueSoft = Color(light: 0xFFE6ECFA, dark: 0xFF252E42)
   static let neutralSoft = Color(light: 0xFFEEF1F2, dark: 0xFF2C3335)
+  static let amber = Color(light: 0xFFB7791F, dark: 0xFFE2A94F)
+  static let amberSoft = Color(light: 0xFFFBF0DC, dark: 0xFF3A3020)
+  /** 純資産の区分・支出の内訳の帯の色（並び順に使う） */
+  static let palette: [Color] = [green, blue, amber, red]
+
+  /** タグの色（"#6090d8"）。読めなければ灰色 */
+  static func hex(_ s: String) -> Color {
+    var t = s.trimmingCharacters(in: .whitespaces)
+    if t.hasPrefix("#") { t.removeFirst() }
+    if t.count == 3 { t = t.map { "\($0)\($0)" }.joined() }
+    guard t.count == 6, let v = UInt32(t, radix: 16) else { return sub }
+    return Color(UIColor(hex: 0xFF000000 | v))
+  }
 
   static func signColor(_ s: Int) -> Color { s > 0 ? green : s < 0 ? red : sub }
   static func signSoft(_ s: Int) -> Color { s > 0 ? greenSoft : s < 0 ? redSoft : neutralSoft }

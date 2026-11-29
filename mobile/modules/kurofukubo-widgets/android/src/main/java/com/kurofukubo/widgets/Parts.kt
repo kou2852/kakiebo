@@ -86,3 +86,63 @@ fun Pill(icon: Int?, text: String, fg: ColorProvider, bg: ColorProvider) {
 fun Divider() {
   Box(GlanceModifier.fillMaxWidth().height(1.dp).background(Kk.track)) {}
 }
+
+/** 割合で区切った横帯（純資産の区分・タグ）。幅は実寸から出す */
+@Composable
+fun SliceBar(widthDp: Float, values: List<Double>, colors: List<ColorProvider>, height: Int = 12) {
+  val total = values.sum().takeIf { it > 0 } ?: 1.0
+  val room = widthDp - 2f * (values.size - 1).coerceAtLeast(0)
+  Row(GlanceModifier.width(widthDp.toInt().dp).height(height.dp).cornerRadius((height / 2).dp)) {
+    values.forEachIndexed { i, v ->
+      if (i > 0) Spacer(GlanceModifier.width(2.dp))
+      val w = (room * v / total).toInt().coerceAtLeast(2)
+      Box(GlanceModifier.width(w.dp).height(height.dp).background(colors[i % colors.size])) {}
+    }
+  }
+}
+
+/** 色の点・名前・金額の1行 */
+@Composable
+fun LegendRow(color: ColorProvider, name: String, text: String, modifier: GlanceModifier = GlanceModifier, nameColor: ColorProvider = Kk.text) {
+  Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Box(GlanceModifier.size(8.dp).background(color).cornerRadius(4.dp)) {}
+    Spacer(GlanceModifier.width(6.dp))
+    Text(name, style = Kk.style(12f, nameColor), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+    Spacer(GlanceModifier.width(4.dp))
+    Text(text, style = Kk.style(13f, nameColor, medium = true), maxLines = 1)
+  }
+}
+
+/** 予算の1行（名前・棒・割合）。超えたら赤、90% 以上は黄色 */
+@Composable
+fun BudgetLine(r: BudgetRow, widthDp: Float, nameDp: Int = 64) {
+  val color = if (r.over) Kk.red else if (r.rate >= 90) Kk.amber else Kk.green
+  Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(r.name, style = Kk.style(12f), maxLines = 1, modifier = GlanceModifier.width(nameDp.dp))
+    Spacer(GlanceModifier.width(6.dp))
+    Bar((widthDp - nameDp - 6f - 6f - 40f).coerceAtLeast(20f), r.rate / 100f, color)
+    Spacer(GlanceModifier.width(6.dp))
+    Text("${r.rate}%", style = Kk.style(12f, if (r.over) Kk.red else Kk.text, medium = true).copy(textAlign = androidx.glance.text.TextAlign.End),
+      maxLines = 1, modifier = GlanceModifier.width(40.dp))
+  }
+}
+
+/** 中身がまだ無いとき・月が変わったとき */
+@Composable
+fun Empty(kicker: String, big: String?, message: String) {
+  androidx.glance.layout.Column(Kk.card()) {
+    Text(kicker, style = Kk.style(12f, Kk.sub), maxLines = 1)
+    if (big != null) Text(big, style = Kk.style(24f, medium = true), maxLines = 1)
+    Spacer(GlanceModifier.height(4.dp))
+    Text(message, style = Kk.style(11f, Kk.sub), maxLines = 2)
+  }
+}
+
+/** ウィジェットの実寸から、iOS の小・中・大にあたる形を決める */
+enum class Family { SMALL, MEDIUM, LARGE }
+
+fun familyOf(widthDp: Float, heightDp: Float): Family = when {
+  widthDp < 250f -> Family.SMALL
+  heightDp >= 300f -> Family.LARGE
+  else -> Family.MEDIUM
+}

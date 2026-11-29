@@ -1,14 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- 4種類を別々に登録する（ウィジェットの一覧に4つ並び、同時に置ける） -->
+  <!-- 5種類を別々に登録する（ウィジェットの一覧に5つ並び、同時に置ける。サイズは置いたあとに広げて選ぶ） -->
   <application>
     <receiver
-      android:name="com.kurofukubo.widgets.BalanceWidgetReceiver"
+      android:name="com.kurofukubo.widgets.BudgetWidgetReceiver"
       android:exported="true"
-      android:label="@string/kk_widget_balance_label">
+      android:label="@string/kk_widget_budget_label">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_balance_info" />
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_budget_info" />
     </receiver>
     <receiver
       android:name="com.kurofukubo.widgets.NetWorthWidgetReceiver"
@@ -20,6 +20,24 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_networth_info" />
     </receiver>
     <receiver
+      android:name="com.kurofukubo.widgets.PurposeWidgetReceiver"
+      android:exported="true"
+      android:label="@string/kk_widget_purpose_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_purpose_info" />
+    </receiver>
+    <receiver
+      android:name="com.kurofukubo.widgets.SpendWidgetReceiver"
+      android:exported="true"
+      android:label="@string/kk_widget_spend_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_spend_info" />
+    </receiver>
+    <receiver
       android:name="com.kurofukubo.widgets.QuickWidgetReceiver"
       android:exported="true"
       android:label="@string/kk_widget_quick_label">
@@ -27,15 +45,6 @@
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_quick_info" />
-    </receiver>
-    <receiver
-      android:name="com.kurofukubo.widgets.BudgetWidgetReceiver"
-      android:exported="true"
-      android:label="@string/kk_widget_budget_label">
-      <intent-filter>
-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-      </intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/kk_widget_budget_info" />
     </receiver>
   </application>
 </manifest>

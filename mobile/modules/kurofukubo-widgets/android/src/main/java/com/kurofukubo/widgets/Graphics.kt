@@ -31,6 +31,19 @@ object Graphics {
     return bmp
   }
 
+  /** 円グラフの1区間（from〜to は 0〜1、上から時計回り）。区間ごとに別の色で重ねる */
+  fun arc(context: Context, sizeDp: Float, strokeDp: Float, from: Float, to: Float): Bitmap {
+    val s = px(context, sizeDp)
+    val stroke = strokeDp * context.resources.displayMetrics.density
+    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+    val sweep = 360f * (to - from).coerceIn(0f, 1f)
+    if (sweep <= 0f) return bmp
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = 0xFFFFFFFF.toInt() }
+    val r = RectF(stroke / 2, stroke / 2, s - stroke / 2, s - stroke / 2)
+    Canvas(bmp).drawArc(r, -90f + 360f * from, sweep, false, p)
+    return bmp
+  }
+
   /** 純資産の推移。fill=true で線の下の面、false で線と最後の点 */
   fun spark(context: Context, widthDp: Float, heightDp: Float, values: List<Double>, fill: Boolean): Bitmap {
     val w = px(context, widthDp)

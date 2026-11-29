@@ -21,7 +21,7 @@ export const useWidgetStatus = () => useSyncExternalStore(subscribeStatus, () =>
 const hhmm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 export default function WidgetSync() {
-  const { loading, accounts, journals, budgets } = useData();
+  const { loading, accounts, journals, budgets, tags, allocs, wallets } = useData();
   const { signedIn, booting } = useAuth();
   const { hide, paused, loaded } = useWidgetPrefs();
   const last = useRef('');
@@ -50,7 +50,7 @@ export default function WidgetSync() {
     if (loading) { setStatus('帳簿を読み込み中'); return; }
     if (!loaded) { setStatus('設定を読み込み中'); return; }
     if (paused) { setStatus('止めています（ログアウトしたため。ログインすると再開）'); return; }
-    const snap = widgetSnapshot({ budgets, accounts, journals, hidden: hide });
+    const snap = widgetSnapshot({ budgets, accounts, journals, tags, allocs, wallets, hidden: hide });
     // 作った時刻は毎回変わるので、比べるときは外す
     const key = JSON.stringify({ ...snap, updatedAt: '' });
     if (key === last.current) return;
@@ -60,7 +60,7 @@ export default function WidgetSync() {
     Widgets.setSnapshot(snap)
       .then(() => setStatus(`更新済み（${hhmm(new Date())}）`))
       .catch((e) => setStatus(`書き込みに失敗: ${e?.message || String(e)}`));
-  }, [loading, loaded, paused, hide, budgets, accounts, journals, wake]);
+  }, [loading, loaded, paused, hide, budgets, accounts, journals, tags, allocs, wallets, wake]);
 
   return null;
 }
