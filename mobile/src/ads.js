@@ -19,6 +19,8 @@ try { Ads = require('react-native-google-mobile-ads'); } catch { Ads = null; }
 const TEST_DEVICES = [
   '38cca2af0109f5c8f92f1cb8feda037b', // 開発者の iPhone・TestFlight 版（2026-09-20 取得）
   '1e023bf96be8d515e074c63b22e5824c', // 開発者の iPhone・App Store 版（2026-09-25 取得）
+  'd025d67b7d0ecb8ad8c888f934d89e9a', // 開発者の iPad・TestFlight 版 1.0.7（2026-11-29 取得）
+  'AD9D40E73E37919855976735E9DE60B1', // 開発者の Pixel・Play 版（2026-11-29 取得）
 ];
 
 let started = false;
