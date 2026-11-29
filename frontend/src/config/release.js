@@ -55,6 +55,6 @@ export const ANDROID_APP = {
 // ⚠ ポップアップを出すのは 1.0.4 以降のアプリ（それより前のアプリはこの項目を読まない）。
 // Android は 2026-10-27 に Google Play で公開（1.0.4）。
 export const APP_LATEST = {
-  ios: { version: '1.0.2', url: IOS_APP.url },
+  ios: { version: '1.0.7', url: IOS_APP.url }, // 2026-11-30 App Store で 1.0.7 を確認
   android: { version: '1.0.4', url: ANDROID_APP.url },
 };
