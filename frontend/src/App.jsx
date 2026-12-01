@@ -22,6 +22,7 @@ import SettingsPage from './components/Settings/SettingsPage';
 import GuidePage from './components/Guide/GuidePage';
 import InquiryPage from './components/Support/InquiryPage';
 import Toast from './components/Common/Toast';
+import AutoPost from './components/Common/AutoPost';
 import Ad from './components/Common/Ad';
 import { GuestBanner, GuestPromoModal } from './components/Common/Guest';
 import { GuestMoveScreen, GuestMoveFlow, GUEST_MOVE_REQUIRED } from './components/Common/GuestMove';
@@ -184,6 +185,7 @@ function AppShell({ devMode, guestMode, tier }) {
         <span aria-hidden="true">＋</span> 仕訳
       </button>
       <Toast />
+      <AutoPost />
       <GuestCarryUnlock />
     </>
   );

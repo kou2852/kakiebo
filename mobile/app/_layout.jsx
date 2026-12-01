@@ -22,6 +22,7 @@ import HelpTitle from '../src/components/HelpTitle';
 import NotificationSync from '../src/store/NotificationSync';
 import TrackSync from '../src/store/TrackSync';
 import WidgetSync from '../src/store/WidgetSync';
+import AutoPostSync from '../src/store/AutoPostSync';
 import UpdatePrompt from '../src/components/UpdatePrompt';
 import { TourProvider } from '../src/store/TourProvider';
 import Tour from '../src/components/Tour';
@@ -146,6 +147,7 @@ function Nav() {
       <Stack.Screen name="settings/networth" options={{ title: '純資産に入れる科目' }} />
       <Stack.Screen name="settings/security" options={{ title: 'アプリロック' }} />
       <Stack.Screen name="settings/reminder" options={{ title: '通知' }} />
+      <Stack.Screen name="settings/autopost" options={{ title: '自動で記帳' }} />
       <Stack.Screen name="settings/ads" options={{ title: '広告' }} />
       <Stack.Screen name="manage/index" options={{ title: '管理' }} />
       <Stack.Screen name="manage/accounts" options={{ title: '勘定科目' }} />
@@ -197,6 +199,7 @@ export default function RootLayout() {
           <NotificationSync />
           <TrackSync />
           <WidgetSync />
+          <AutoPostSync />
           <TourProvider>
             {/* オンボーディングは AppLock の内側に置く。外に出すとロック画面の上に出てしまう。 */}
             <AppLock>

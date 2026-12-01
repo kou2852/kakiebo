@@ -23,6 +23,7 @@ import SettingsCards from '../../src/components/SettingsCards';
 import { useAdFree } from '../../src/adFree';
 import { useTourTarget } from '../../src/store/TourProvider';
 import { useNetWorthSets } from '../../src/store/netWorthSets';
+import { useAutoPost } from '../../src/store/autoPost';
 
 // 規約・ポリシーはアプリ内ブラウザで開く。
 //
@@ -43,6 +44,7 @@ export default function Settings() {
   const adFree = useAdFree();
   const [skipDelete, setSkipDelete] = useState(false);
   const nwSets = useNetWorthSets().sets;
+  const autoPost = useAutoPost();
   // ツアーで押させるメニュー（tours.js）
   const tour = {
     sync: useTourTarget('menu-sync'),
@@ -101,6 +103,7 @@ export default function Settings() {
         { label: '純資産に入れる科目', value: n(nwSets), onPress: go('/settings/networth') },
         { label: 'アプリロック', onPress: go('/settings/security') },
         { label: '通知', onPress: go('/settings/reminder') },
+        { label: '自動で記帳', value: [autoPost.cards && 'カード', autoPost.recurring && '定期取引'].filter(Boolean).join('・') || 'オフ', onPress: go('/settings/autopost') },
         // 動画広告を見ると、その日は広告を消せる。広告の枠を持たない端末・ビルドでは出さない。
         ...(rewardedReady() ? [{ label: '広告', value: adFree.active ? '今日はオフ' : '', onPress: go('/settings/ads') }] : []),
         { label: 'ショートカット', onPress: go('/shortcuts') },

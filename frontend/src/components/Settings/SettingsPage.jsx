@@ -11,6 +11,7 @@ import EncryptedImportModal from './EncryptedImportModal';
 import ReconcileModal from './ReconcileModal';
 import MigrateModal from './MigrateModal';
 import { GuestSwapNotice } from '../Common/GuestMove';
+import { getAutoPost, setAutoPost } from '../../utils/autoPostPref';
 
 // ゲスト専用ビルドでは、まだ暗号化していないゲストに暗号化を出さない（暗号化したゲスト帳簿は登録時に引き継げないため）。
 // app 側から暗号化したまま引っ越してきた人には出す（解除・パスフレーズの変更ができないと困るため）
@@ -28,6 +29,8 @@ export default function SettingsPage() {
   const [deleteReason, setDeleteReason] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [encBackup, setEncBackup] = useState(null); // 取り込み待ちの暗号化バックアップ
+  const [autoPost, setAutoPostState] = useState(getAutoPost);
+  const toggleAutoPost = (key) => { const next = { ...autoPost, [key]: !autoPost[key] }; setAutoPostState(next); setAutoPost(next); };
   const [reconciling, setReconciling] = useState(false);
   const [migrating, setMigrating] = useState(false);
 
@@ -147,6 +150,25 @@ export default function SettingsPage() {
           証券口座の時価を反映する評価替えも同じ画面から行えます。
         </p>
         <button className="btn btn-p" onClick={() => setReconciling(true)}>残高を照合する</button>
+      </div>
+
+      {/* 自動記帳（2026-12-01）。期日が来た分を開いたときに記帳する。このブラウザだけの設定 */}
+      <div style={{ background: 'var(--bg1)', border: '1px solid var(--bd)', borderRadius: 10, padding: 18, marginBottom: 16 }}>
+        <h3 style={{ fontSize: 14, marginBottom: 6 }}>自動で記帳</h3>
+        <p style={{ color: 'var(--tx3)', fontSize: 12, marginBottom: 12 }}>
+          オンにすると、開いたときに期日が来た分を自動で記帳します。オフのときは、これまでどおりダッシュボードの「未記帳」から記帳します。
+          この設定はこのブラウザだけです（アプリは端末ごとに設定します）。記帳済みの回をもう一度作ることはありません。
+        </p>
+        <div style={{ display: 'grid', gap: 8 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <input type="checkbox" checked={autoPost.cards} onChange={() => toggleAutoPost('cards')} />
+            カードの引き落とし（引き落とし日が来たら、締めた分を引落口座から払った形で記帳）
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <input type="checkbox" checked={autoPost.recurring} onChange={() => toggleAutoPost('recurring')} />
+            定期取引（予定日が来たら、登録した内容で記帳）
+          </label>
+        </div>
       </div>
 
       {/* 表示する画面のカスタマイズ */}
