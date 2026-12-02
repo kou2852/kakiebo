@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { Alert, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AccountPicker from '../../src/components/AccountPicker';
 import { useData } from '../../src/store/DataProvider';
 import { useTheme } from '../../src/theme';
 import { Button, Card, ChipRow, Empty, Field, Input, Screen, sep } from '../../src/components/ui';
@@ -67,9 +69,6 @@ export default function Wallets() {
   const opts = selectable(accounts, [editing?.accountId])
     .filter((a) => a.type === 'asset' || a.type === 'liability')
     .map((a) => ({ value: a.id, label: a.name }));
-  // カードの引落口座に選べるのは資産科目。
-  const bankOpts = selectable(accounts, [editing?.ccFrom])
-    .filter((a) => a.type === 'asset').map((a) => ({ value: a.id, label: a.name }));
 
   // 口座を足すときは、既定でその口座専用の資産の科目も一緒に作る（2026-10-18 指示。「カードを追加」と同じ作り）。
   // 以前は既存の科目を選んで紐づけるだけで、2つ目の銀行も「普通預金」に紐づき、2つの残高が1つにまとまっていた。
@@ -204,9 +203,10 @@ export default function Wallets() {
         <ChipRow options={[{ value: 1, label: '締めの翌月' }, { value: 2, label: '翌々月' }]}
           value={Number(editing.ccDelay) || 1} onChange={set('ccDelay')} />
       </Field>
-      <Field label="引落口座">
-        <ChipRow options={bankOpts} value={editing.ccFrom} onChange={set('ccFrom')} />
-      </Field>
+      {/* 押すと一覧が開き、その中から選ぶ（2026-12-03）。横並びのボタンだと右端が画面の外に隠れていた */}
+      <AccountPicker label="引落口座" placeholder="選んでください" value={editing.ccFrom} onChange={set('ccFrom')}
+        accounts={selectable(accounts, [editing.ccFrom]).filter((a) => a.type === 'asset')}
+        wallets={wallets.filter((w) => accOf(w.accountId)?.type === 'asset')} />
     </Card>
   );
 
@@ -281,9 +281,9 @@ export default function Wallets() {
         {editing.cycles ? (
           <Card title="締めと支払い">
             <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
-              このカードは、締めと支払いの組を 2 つから選べます。カードの明細や会員サイトで確かめて、使っているほうを押してください。
+              このカードは、締めと支払いの組を 2 つから選べます。カードの明細や会員サイトで確かめて、使っているほうを選んでください。
             </Text>
-            <ChipRow options={editing.cycles.map((c, i) => ({ value: i, label: cycleLabel(c) }))}
+            <SelectBox label="使っている組" options={editing.cycles.map((c, i) => ({ value: i, label: cycleLabel(c) }))}
               value={editing.cycles.findIndex((c) => Number(editing.ccClose) === c.ccClose && Number(editing.ccDay) === c.ccDay)}
               onChange={(i) => setEditing((e) => ({ ...e, ...e.cycles[i] }))} />
           </Card>
@@ -442,5 +442,46 @@ export default function Wallets() {
       </Card>
       </View>
     </Screen>
+  );
+}
+
+// 押すと一覧が開き、その中から1つ選ぶ箱（2026-12-03）。見た目は AccountPicker と同じ
+function SelectBox({ label, options, value, onChange, placeholder = '選んでください' }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const top = Platform.OS === 'android' ? insets.top : 0;
+  const cur = options.find((o) => o.value === value);
+  return (
+    <>
+      <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={label}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 10 }}>
+        <Text style={{ color: t.tx2, fontSize: 15, flex: 1 }}>{label}</Text>
+        <Text style={{ color: cur ? t.tx : t.tx3, fontSize: 15, fontWeight: cur ? '600' : '400', flexShrink: 1 }} numberOfLines={1}>
+          {cur ? cur.label : placeholder}
+        </Text>
+        <Text style={{ color: t.tx3, fontSize: 16 }}>›</Text>
+      </TouchableOpacity>
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: t.bg0 }}>
+          <View style={[{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingTop: 14 + top, backgroundColor: t.bg1 }, sep(t)]}>
+            <Text style={{ color: t.tx, fontSize: 17, fontWeight: '700', flex: 1 }}>{label}</Text>
+            <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
+              <Text style={{ color: t.ac, fontSize: 15, fontWeight: '600' }}>閉じる</Text>
+            </TouchableOpacity>
+          </View>
+          {options.map((o) => {
+            const on = o.value === value;
+            return (
+              <TouchableOpacity key={String(o.value)} onPress={() => { onChange(o.value); setOpen(false); }}
+                style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 15, backgroundColor: on ? t.acb : t.bg1 }, sep(t)]}>
+                <Text style={{ color: on ? t.ac : t.tx, fontSize: 16, fontWeight: on ? '700' : '400', flex: 1 }}>{o.label}</Text>
+                {on ? <Text style={{ color: t.ac, fontSize: 16, fontWeight: '800' }}>✓</Text> : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </Modal>
+    </>
   );
 }

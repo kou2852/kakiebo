@@ -349,17 +349,12 @@ export default function AccountsPage() {
           {quickCycles && quickAccount.type === 'liability' && (
             <div className="fg" style={{ flex: '1 1 100%', minWidth: 0 }}>
               <label className="fl">締めと支払い（このカードは 2 つから選べます。明細や会員サイトで確かめてください）</label>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {quickCycles.map((c) => {
-                  const on = String(c.ccClose) === String(quickCcClose) && String(c.ccDay) === String(quickCcDay);
-                  return (
-                    <button key={cycleLabel(c)} type="button" className={`btn btn-s ${on ? 'btn-p' : 'btn-g'}`}
-                      onClick={() => { setQuickCcClose(String(c.ccClose)); setQuickCcDay(String(c.ccDay)); setQuickCcDelay(String(c.ccDelay || 1)); }}>
-                      {cycleLabel(c)}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* 押すと一覧が開き、その中から選ぶ（2026-12-03・アプリと同じ） */}
+              <select className="fc" value={quickCycles.findIndex((c) => String(c.ccClose) === String(quickCcClose) && String(c.ccDay) === String(quickCcDay))}
+                onChange={(e) => { const c = quickCycles[Number(e.target.value)]; if (!c) return; setQuickCcClose(String(c.ccClose)); setQuickCcDay(String(c.ccDay)); setQuickCcDelay(String(c.ccDelay || 1)); }}>
+                <option value={-1}>— 選んでください —</option>
+                {quickCycles.map((c, i) => <option key={cycleLabel(c)} value={i}>{cycleLabel(c)}</option>)}
+              </select>
             </div>
           )}
           <div className="fg" style={{ flex: '1 1 100%', minWidth: 0 }}>
