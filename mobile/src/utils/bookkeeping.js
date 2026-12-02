@@ -282,6 +282,11 @@ export function isInvestmentAsset(a) {
   return a.type === 'asset' && (/^1[23]/.test(a.code || '') || /有価証券|固定資産|投資/.test(a.name || ''));
 }
 
+/** ポイントの資産科目か（コード 14x・2026-12-01）。純資産には含め、ホームでは預金と分けて出す */
+export function isPointAsset(a) {
+  return a?.type === 'asset' && /^14/.test(a.code || '');
+}
+
 /** 評価損益の科目か（残高合わせの相手に使う。名称で判定） */
 export function isValuationAccount(a) {
   return /評価損益/.test(a?.name || '');

@@ -7,20 +7,32 @@ import { Button, Card, ChipRow, Empty, Field, Input, Screen, sep } from '../../s
 import ReorderList, { ReorderToggle } from '../../src/components/ReorderList';
 import { setListOrder } from '../../src/store/listOrder';
 import { today, uid } from '../../src/utils/format';
-import { EQUITY_ID, nextCode, nextInvestmentCode } from '../../src/utils/accountCode';
+import { EQUITY_ID, nextCode, nextInvestmentCode, nextPointCode } from '../../src/utils/accountCode';
 import { upsert } from '../../src/db/intents';
 import { isHidden, selectable } from '../../src/utils/hiddenAccounts';
 import { isCreditCard, lastClosingDate } from '../../src/utils/creditCard';
 import { useToast } from '../../src/store/ToastProvider';
 import { adjustJournal, canHaveOpening, hasOpening, openingJournal, redatedCardOpening } from '../../src/utils/openingBalance';
 import { renamedJournals } from '../../src/utils/renameDesc';
-import { accountBalance, calcBalances, isInvestmentAsset } from '../../src/utils/bookkeeping';
+import { accountBalance, calcBalances, isInvestmentAsset, isPointAsset } from '../../src/utils/bookkeeping';
+import { INSTITUTIONS, INSTITUTION_KINDS, cycleLabel, searchInstitutions, uniqueName, walletKindOf } from '../../src/config/institutions';
 import { faBal } from '../../src/utils/format';
 import LaterOpening from '../../src/components/LaterOpening';
 import { useTour, useTourTarget } from '../../src/store/TourProvider';
 
 // 口座を足すとき、科目を新しく作る印（科目の id とは重ならない）
 const NEW_ACCOUNT = '__new';
+
+// 口座の種類。投資は 1200 番台・ポイントは 1400 番台の科目にする（ホームで分けて出すため）
+const KIND_OPTS = [
+  // 3つが1行に収まる長さにする（選んだボタンが画面の外に隠れないように）
+  { value: 'cash', label: '預金・電子マネー' },
+  { value: 'invest', label: '投資・NISA' },
+  { value: 'point', label: 'ポイント' },
+];
+const codeFor = (kind, accounts) => (kind === 'invest' ? nextInvestmentCode(accounts)
+  : kind === 'point' ? nextPointCode(accounts) : nextCode(accounts, 'asset'));
+const kindOfAccount = (a) => (isPointAsset(a) ? 'point' : isInvestmentAsset(a || {}) ? 'invest' : 'cash');
 
 export default function Wallets() {
   const t = useTheme();
@@ -36,7 +48,7 @@ export default function Wallets() {
   // カード画面の「カードの追加」から来たときは、カードの追加の入力を最初から開く（?newCard=1）
   const params = useLocalSearchParams();
   useEffect(() => {
-    if (params.newCard) setEditing({ newCard: true, name: '', opening: '', ccDelay: 1 });
+    if (params.newCard) setEditing({ pick: 'card' });
   }, [params.newCard]);
 
   // カードは口座（支払い手段）ではない。負債の科目に紐づく口座はカードとして分けて出す。
@@ -48,7 +60,7 @@ export default function Wallets() {
   const looseCards = accounts.filter((a) => isCreditCard(a) && !isHidden(a) && !wallets.some((w) => w.accountId === a.id));
   const nameOf = (id) => accOf(id)?.name || '(口座なし)';
   const cardLine = (c) => (c && isCreditCard(c)
-    ? `${c.ccClose}日締 → ${(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}${c.ccDay}日に${nameOf(c.ccFrom)}から引落`
+    ? `${Number(c.ccClose) >= 31 ? '月末' : `${c.ccClose}日`}締 → ${(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}${Number(c.ccDay) >= 31 ? '月末' : `${c.ccDay}日`}に${nameOf(c.ccFrom)}から引落`
     : '締め・引落の設定なし');
 
   // 口座は「資産または負債の科目」に紐づく支払い手段の別名。
@@ -81,12 +93,12 @@ export default function Wallets() {
     // ⚠ 口座と仕訳を save で続けて積まない（commit は書き込みの完了を待たない）。commitAll でまとめる。
     // 新しく作るときは、口座と同じ名前の資産の科目を作って紐づける
     // 投資を選んだ口座は、投資の資産科目（コード 1200 番台）にする。ホームの「投資資産」に数えられる（2026-10-19）
-    const code = editing.kind === 'invest' ? nextInvestmentCode(accounts) : nextCode(accounts, 'asset');
+    const code = codeFor(editing.kind, accounts);
     // 既存の資産の口座は、種類を変えると科目のコードを付け替える（預金 ⇄ 投資）。仕訳は科目の id で持つので、残高は変わらない
-    const kindNow = isInvestmentAsset(linked || {}) ? 'invest' : 'cash';
+    const kindNow = kindOfAccount(linked);
     const retyped = !isNew && linked?.type === 'asset' && editing.kind && editing.kind !== kindNow;
     const account = isNew ? { id: uid(), name, code, type: 'asset', hidden: 0 }
-      : retyped ? { ...linked, code: editing.kind === 'invest' ? nextInvestmentCode(accounts) : nextCode(accounts, 'asset') } : linked;
+      : retyped ? { ...linked, code: codeFor(editing.kind, accounts) } : linked;
     const intents = [
       ...(isNew || retyped ? [upsert('accounts', account)] : []),
       upsert('wallets', { ...wallets.find((w) => w.id === editing.id), id: editing.id || uid(), name, accountId: isNew ? account.id : editing.accountId }),
@@ -203,6 +215,52 @@ export default function Wallets() {
     { text: '削除', style: 'destructive', onPress: () => del('wallets', w.id) },
   ]);
 
+  // 一覧から選んで追加（2026-12-01）。選ぶと名前・種類（カードは締め日・引落日も）を入れた入力を開く。
+  // 一覧に無いものは一番下のボタンから、これまでどおり名前を打って足す。
+  if (editing?.pick) {
+    const isCard = editing.pick === 'card';
+    const q = editing.q || '';
+    const taken = new Set([...wallets.map((w) => w.name), ...accounts.map((a) => a.name)]);
+    const pick = (x) => {
+      if (isCard) {
+        setEditing({ newCard: true, name: uniqueName(x.name, taken), opening: '', ccClose: x.ccClose || '', ccDay: x.ccDay || '', ccDelay: x.ccDelay || 1, preset: !!x.ccClose, cycles: x.cycles });
+      } else {
+        setEditing({ name: x.name, accountId: NEW_ACCOUNT, kind: walletKindOf(x.kind) });
+      }
+    };
+    const manual = () => (isCard
+      ? setEditing({ newCard: true, name: '', opening: '', ccDelay: 1 })
+      : setEditing({ name: '', accountId: NEW_ACCOUNT }));
+    const groups = isCard ? [{ kind: 'card', label: 'クレジットカード' }] : INSTITUTION_KINDS;
+    const hits = searchInstitutions(INSTITUTIONS, q);
+    const shown = groups.map((g) => ({ ...g, items: hits.filter((x) => x.kind === g.kind) })).filter((g) => g.items.length);
+    return (
+      <Screen>
+        <Input value={q} onChangeText={(v) => setEditing((e) => ({ ...e, q: v }))}
+          placeholder={isCard ? 'カードの名前で探す' : '銀行・電子マネー・ポイントの名前で探す'} />
+        {shown.length === 0 ? <Empty text="一覧に見つかりません" /> : shown.map((g) => (
+          <Card key={g.kind} title={g.label}>
+            {g.items.map((x) => {
+              // カードは2枚目も選べる（名前に番号を付けて足す）。口座・ポイントは同じものを2つ作らない
+              const added = taken.has(x.name);
+              const locked = added && !isCard;
+              return (
+                <TouchableOpacity key={x.name} onPress={() => pick(x)} disabled={locked}
+                  accessibilityRole="button" accessibilityLabel={x.name}
+                  style={[{ paddingVertical: 11, flexDirection: 'row', alignItems: 'center' }, sep(t)]}>
+                  <Text style={{ color: locked ? t.tx3 : t.tx, fontSize: 16, flex: 1 }}>{x.name}</Text>
+                  {added ? <Text style={{ color: t.tx3, fontSize: 13 }}>追加済み</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </Card>
+        ))}
+        <Button label={isCard ? '一覧に無いカードを追加' : '一覧に無い口座を追加'} variant="ghost" onPress={manual} />
+        <Button label="キャンセル" variant="ghost" onPress={() => setEditing(null)} />
+      </Screen>
+    );
+  }
+
   if (editing?.newCard) {
     const set = (k) => (v) => setEditing((e) => ({ ...e, [k]: v }));
     return (
@@ -215,6 +273,21 @@ export default function Wallets() {
             <Input value={String(editing.opening || '')} keyboardType="number-pad" onChangeText={set('opening')} placeholder="例: 50000" />
           </Field>
         </Card>
+        {editing.preset ? (
+          <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
+            締め日・引落日は、このカードでよく使われている日を入れています。カードの明細と違うときは直してください。
+          </Text>
+        ) : null}
+        {editing.cycles ? (
+          <Card title="締めと支払い">
+            <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
+              このカードは、締めと支払いの組を 2 つから選べます。カードの明細や会員サイトで確かめて、使っているほうを押してください。
+            </Text>
+            <ChipRow options={editing.cycles.map((c, i) => ({ value: i, label: cycleLabel(c) }))}
+              value={editing.cycles.findIndex((c) => Number(editing.ccClose) === c.ccClose && Number(editing.ccDay) === c.ccDay)}
+              onChange={(i) => setEditing((e) => ({ ...e, ...e.cycles[i] }))} />
+          </Card>
+        ) : null}
         {ccFields(set)}
         <View ref={cardSaveRef} collapsable={false}>
           <Button label="保存" onPress={commitCard} disabled={!editing.name.trim()} />
@@ -255,9 +328,8 @@ export default function Wallets() {
           </Field>
           {!isNew && editing.id && linked?.type === 'asset' ? (
             <Field label="種類">
-              <ChipRow
-                options={[{ value: 'cash', label: '預金・現金・電子マネー' }, { value: 'invest', label: '投資（証券・NISA など）' }]}
-                value={editing.kind || (isInvestmentAsset(linked) ? 'invest' : 'cash')} onChange={(v) => setEditing((e) => ({ ...e, kind: v }))} />
+              <ChipRow options={KIND_OPTS}
+                value={editing.kind || kindOfAccount(linked)} onChange={(v) => setEditing((e) => ({ ...e, kind: v }))} />
             </Field>
           ) : null}
           {isNew ? (
@@ -266,13 +338,17 @@ export default function Wallets() {
                 口座と同じ名前の科目（資産）を作ります。銀行ごとに残高を分けて見られます。
               </Text>
               <Field label="種類">
-                <ChipRow
-                  options={[{ value: 'cash', label: '預金・現金・電子マネー' }, { value: 'invest', label: '投資（証券・NISA など）' }]}
+                <ChipRow options={KIND_OPTS}
                   value={editing.kind || 'cash'} onChange={(v) => setEditing((e) => ({ ...e, kind: v }))} />
               </Field>
               {editing.kind === 'invest' ? (
                 <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
                   投資を選ぶと、ホームの「投資資産」に出ます。時価は「実査・評価替え」で合わせると、元本との差が損益として出ます。
+                </Text>
+              ) : null}
+              {editing.kind === 'point' ? (
+                <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
+                  ポイントを選ぶと、ホームの「ポイント」に出ます。純資産にも含めます。残高は 1 ポイント 1 円で入れます。
                 </Text>
               ) : null}
             </>
@@ -324,7 +400,7 @@ export default function Wallets() {
       <ReorderToggle active={sorting} onPress={() => setSorting((v) => !v)} count={wallets.length} />
       {/* ツアー①は「口座を追加」と口座の一覧を一緒に指す（どちらを押しても進む） */}
       <View ref={walletListRef} collapsable={false} style={{ gap: 11 }}>
-      <Button label="口座を追加" onPress={() => setEditing({ name: '', accountId: NEW_ACCOUNT })} />
+      <Button label="口座を追加" onPress={() => setEditing({ pick: 'wallet' })} />
       <Card>
         {bankWallets.length === 0 ? <Empty text="口座がありません" /> : sorting ? (
           <ReorderList items={bankWallets} onChange={(ids) => setListOrder('wallets', ids)}
@@ -344,7 +420,7 @@ export default function Wallets() {
       {/* ツアー②は「カードを追加」とカードの一覧を一緒に指す（どちらを押しても進む。周りを暗くするので、一覧も明るく残す）。
           カードが多いと画面より高くなるが、上端が見えていれば指せる（TourProvider） */}
       <View ref={cardListRef} collapsable={false} style={{ gap: 11 }}>
-      <Button label="カードを追加" onPress={() => setEditing({ newCard: true, name: '', opening: '', ccDelay: 1 })} />
+      <Button label="カードを追加" onPress={() => setEditing({ pick: 'card' })} />
       <Card title="カード">
         {cardWallets.length + looseCards.length === 0 ? <Empty text="カードがありません" /> : null}
         {sorting ? (

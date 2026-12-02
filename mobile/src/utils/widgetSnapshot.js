@@ -4,7 +4,7 @@
 //
 // ・期間はホームの既定「今日」と同じ（今月1日〜今日）。予算は1ヶ月分。
 // ・金額の書き方はアプリと同じ（fa / faBal / fas）。「金額を隠す」なら MASK に置き換える（割合は出す）。
-import { accountBalance, balanceSheet, calcBalances, filterByPeriod, getPeriodRange, isCashAccount, isInvestmentAsset, netWorthTrend, tagAllocation } from './bookkeeping.js';
+import { accountBalance, balanceSheet, calcBalances, filterByPeriod, getPeriodRange, isCashAccount, isInvestmentAsset, isPointAsset, netWorthTrend, tagAllocation } from './bookkeeping.js';
 import { fa, faBal, fas, ymd } from './format.js';
 
 export const MASK = '¥•••••';
@@ -127,11 +127,13 @@ function netParts(journals, accounts, day) {
   const sum = (pred) => accounts.filter(pred).reduce((s, a) => s + accountBalance(a.id, accounts, bal), 0);
   const cash = sum((a) => isCashAccount(a));
   const invest = sum((a) => a.type === 'asset' && !isCashAccount(a) && isInvestmentAsset(a));
-  const other = sum((a) => a.type === 'asset' && !isCashAccount(a) && !isInvestmentAsset(a));
+  const point = sum((a) => !isCashAccount(a) && isPointAsset(a));
+  const other = sum((a) => a.type === 'asset' && !isCashAccount(a) && !isInvestmentAsset(a) && !isPointAsset(a));
   const debt = sum((a) => a.type === 'liability');
   return [
     { label: '現金・預金', value: cash },
     { label: '投資', value: invest },
+    { label: 'ポイント', value: point },
     { label: 'その他の資産', value: other },
     { label: '負債', value: -debt },
   ].filter((p) => Math.round(p.value) !== 0);

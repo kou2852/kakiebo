@@ -3,7 +3,8 @@ import { useData } from '../../contexts/DataContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { fa, esc, uid, today, ACCOUNT_TYPES, BADGE_CLASSES } from '../../utils/format';
 import { calcBalances, accountBalance } from '../../utils/bookkeeping';
-import { EQUITY_ID, nextCode } from '../../utils/accountCode';
+import { EQUITY_ID, nextCode, nextPointCode } from '../../utils/accountCode';
+import { INSTITUTIONS, INSTITUTION_KINDS, cycleLabel, uniqueName } from '../../config/institutions';
 import { lastClosingDate } from '../../utils/creditCard';
 import CCSettleModal from '../Credit/CCSettleModal';
 import { useToast } from '../Common/Toast';
@@ -34,7 +35,14 @@ const QUICK_ACCOUNT_TYPES = [
   { label: '💳 クレジットカード', name: 'クレジットカード', type: 'liability' },
   { label: '💰 現金', name: '現金', type: 'asset' },
   { label: '📈 NISA口座', name: 'NISA口座', type: 'asset' },
+  // ポイントは 1400 番台の資産科目にする（ダッシュボードで預金と分けて出す・2026-12-01）
+  { label: '🎁 ポイント', name: 'ポイント', type: 'asset', point: true },
 ];
+
+// 一覧から選んだもの → かんたん登録の種別（2026-12-01）
+const quickTypeOf = (kind) => (kind === 'card' ? QUICK_ACCOUNT_TYPES[1]
+  : kind === 'point' ? QUICK_ACCOUNT_TYPES[4]
+  : kind === 'invest' ? QUICK_ACCOUNT_TYPES[3] : QUICK_ACCOUNT_TYPES[0]);
 
 export default function AccountsPage() {
   const { accounts, journals, wallets, presets, rules, budgets, allocs, addAccount, addJournal, updateAccount, deleteAccount, saveWallets, savePresets, saveRules, loading } = useData();
@@ -92,6 +100,7 @@ export default function AccountsPage() {
   const [quickCcFrom, setQuickCcFrom] = useState('');
   // かんたん登録の4種（銀行・カード・現金・NISA）はどれも支払い・入金の起点になるので既定でON
   const [quickWallet, setQuickWallet] = useState(true);
+  const [quickCycles, setQuickCycles] = useState(null);
   const quickAssetAccounts = useMemo(() => accounts.filter((a) => a.type === 'asset' && !a.hidden), [accounts]);
 
   const defaultQuickCcFrom = () => quickAssetAccounts.find((a) => a.name === '普通預金')?.id || quickAssetAccounts[0]?.id || '';
@@ -106,6 +115,21 @@ export default function AccountsPage() {
     setQuickCcFrom(defaultQuickCcFrom());
   };
 
+  // 一覧から選ぶと、種別・名前（カードは締め日・引落日も）を入れる。日付は後から直せる
+  const pickInstitution = (name) => {
+    const x = INSTITUTIONS.find((i) => i.name === name);
+    if (!x) return;
+    selectQuickAccount(quickTypeOf(x.kind));
+    // カードは2枚目も選べる。同じ名前がもうあれば番号を付ける
+    setQuickName(x.kind === 'card' ? uniqueName(x.name, new Set(accounts.map((a) => a.name))) : x.name);
+    // 締めと支払いの組を選べるカードは、選ぶまで日付を空にする（登録は日付が入るまで止める）
+    setQuickCycles(x.cycles || null);
+    if (x.cycles) { setQuickCcClose(''); setQuickCcDay(''); }
+    if (x.kind === 'card' && x.ccClose) {
+      setQuickCcClose(String(x.ccClose)); setQuickCcDay(String(x.ccDay)); setQuickCcDelay(String(x.ccDelay || 1));
+    }
+  };
+
   const saveQuickAccount = async () => {
     if (guestMode && accounts.filter((a) => !a.sys).length >= GUEST_LIMITS.accounts) {
       toast(`ゲストは追加科目を${GUEST_LIMITS.accounts}件まで作成できます。アカウント登録で解除されます`);
@@ -114,8 +138,9 @@ export default function AccountsPage() {
     const name = quickName.trim();
     if (!name) { toast('科目名を入力してください'); return; }
     if (quickAccount.type === 'liability' && !quickCcFrom) { toast('引落口座を選択してください'); return; }
+    if (quickAccount.type === 'liability' && quickCycles && !(quickCcClose && quickCcDay)) { toast('締めと支払いの組を選んでください'); return; }
     try {
-      const data = { name, type: quickAccount.type, code: nextCode(accounts, quickAccount.type), note: '' };
+      const data = { name, type: quickAccount.type, code: quickAccount.point ? nextPointCode(accounts) : nextCode(accounts, quickAccount.type), note: '' };
       if (quickAccount.type === 'liability') {
         data.ccClose = parseInt(quickCcClose) || 0;
         data.ccDay = parseInt(quickCcDay) || 0;
@@ -147,6 +172,7 @@ export default function AccountsPage() {
       setQuickCcDelay('1');
       setQuickCcFrom(defaultQuickCcFrom());
       setQuickWallet(true);
+      setQuickCycles(null);
       toast('登録しました');
     } catch { toast('登録に失敗しました'); }
   };
@@ -254,7 +280,7 @@ export default function AccountsPage() {
     const ccDone = !!(a.ccClose && a.ccDay && a.ccFrom);
     const ccAny = !!(a.ccClose || a.ccDay || a.ccFrom);
     const ccMissing = [!a.ccClose && '締め日', !a.ccDay && '引落日', !a.ccFrom && '引落口座'].filter(Boolean);
-    const cc = `締${a.ccClose}日→${a.ccDelay || 1}ヶ月後${a.ccDay}日 / ${acctName(a.ccFrom)}`;
+    const cc = `締${(Number(a.ccClose) >= 31 ? '月末' : `${a.ccClose}日`)}→${a.ccDelay || 1}ヶ月後${(Number(a.ccDay) >= 31 ? '月末' : `${a.ccDay}日`)} / ${acctName(a.ccFrom)}`;
     return (
       <tr key={a.id} style={a.hidden ? { opacity: .55 } : undefined}>
         <td className="mono text-m">{a.code || ''}</td>
@@ -307,10 +333,40 @@ export default function AccountsPage() {
         <div style={{ fontSize: 12, color: 'var(--tx3)', marginBottom: 8 }}>かんたん登録</div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div className="fg" style={{ flex: '1 1 100%', minWidth: 0 }}>
+            <label className="fl">一覧から選ぶ（銀行・カード・電子マネー・証券・ポイント）</label>
+            <select className="fc" value="" onChange={(e) => pickInstitution(e.target.value)}>
+              <option value="">— 選ぶと名前などが入ります —</option>
+              {[...INSTITUTION_KINDS.slice(0, 1), { kind: 'card', label: 'クレジットカード' }, ...INSTITUTION_KINDS.slice(1)].map((g) => (
+                <optgroup key={g.kind} label={g.label}>
+                  {INSTITUTIONS.filter((x) => x.kind === g.kind).map((x) => {
+                    const added = accounts.some((a) => a.name === x.name);
+                    return <option key={x.name} value={x.name} disabled={added && x.kind !== 'card'}>{x.name}{added ? '（追加済み）' : ''}</option>;
+                  })}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          {quickCycles && quickAccount.type === 'liability' && (
+            <div className="fg" style={{ flex: '1 1 100%', minWidth: 0 }}>
+              <label className="fl">締めと支払い（このカードは 2 つから選べます。明細や会員サイトで確かめてください）</label>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {quickCycles.map((c) => {
+                  const on = String(c.ccClose) === String(quickCcClose) && String(c.ccDay) === String(quickCcDay);
+                  return (
+                    <button key={cycleLabel(c)} type="button" className={`btn btn-s ${on ? 'btn-p' : 'btn-g'}`}
+                      onClick={() => { setQuickCcClose(String(c.ccClose)); setQuickCcDay(String(c.ccDay)); setQuickCcDelay(String(c.ccDelay || 1)); }}>
+                      {cycleLabel(c)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="fg" style={{ flex: '1 1 100%', minWidth: 0 }}>
             <label className="fl">種別</label>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {QUICK_ACCOUNT_TYPES.map((option) => (
-                <button key={option.label} type="button" className={`btn btn-s ${quickAccount.label === option.label ? 'btn-p' : 'btn-g'}`} onClick={() => selectQuickAccount(option)}>
+                <button key={option.label} type="button" className={`btn btn-s ${quickAccount.label === option.label ? 'btn-p' : 'btn-g'}`} onClick={() => { selectQuickAccount(option); setQuickCycles(null); }}>
                   {option.label}
                 </button>
               ))}
@@ -476,7 +532,7 @@ export default function AccountsPage() {
                       <tr key={c.id}>
                         <td>{c.name}</td>
                         <td className="text-r mono">{fa(Math.max(0, accountBalance(c.id, accounts, allBal)))}</td>
-                        <td className="text-m">毎月{c.ccClose}日</td>
+                        <td className="text-m">毎月{(Number(c.ccClose) >= 31 ? '月末' : `${c.ccClose}日`)}</td>
                         <td className="text-m">{(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}{c.ccDay}日</td>
                         <td className="text-m">{acctName(c.ccFrom)}</td>
                       </tr>

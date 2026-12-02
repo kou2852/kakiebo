@@ -87,7 +87,7 @@ export default function CreditPage() {
                 <div style={{ background: 'linear-gradient(135deg,#1f2a44 0%,#2b3a5e 100%)', borderRadius: 16, padding: '20px 22px', color: '#fff', boxShadow: '0 16px 34px -20px rgba(20,30,60,.7)' }}>
                   <div>
                     <div title={c.name} style={{ fontSize: 15, fontWeight: 700, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                    <div style={{ fontSize: 10.5, fontWeight: 700, color: 'rgba(255,255,255,.7)', marginTop: 4 }}>締{c.ccClose} → {(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}{c.ccDay}日引落</div>
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: 'rgba(255,255,255,.7)', marginTop: 4 }}>締{(Number(c.ccClose) >= 31 ? '月末' : `${c.ccClose}日`)} → {(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}{(Number(c.ccDay) >= 31 ? '月末' : `${c.ccDay}日`)}引落</div>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 24 }}>
                     <div>

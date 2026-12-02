@@ -19,7 +19,7 @@ import { setHideAmounts, useMoney } from '../../src/store/hideAmounts';
 import { Ionicons } from '@expo/vector-icons';
 import {
   accountBalance, balanceDate, balanceSheet, calcBalances, filterByPeriod, getPeriodRange,
-  isCashAccount, isInvestmentAsset, investmentSummary, monthlyTrend, netWorthTrend,
+  isCashAccount, isInvestmentAsset, isPointAsset, investmentSummary, monthlyTrend, netWorthTrend,
 } from '../../src/utils/bookkeeping';
 import { dueRecurring, pendingCC } from '../../src/utils/autoGen';
 import { useTour, useTourTarget } from '../../src/store/TourProvider';
@@ -115,9 +115,10 @@ export default function Dashboard() {
     const target = (a) => a.type === 'asset' && !isInvestmentAsset(a) && (walletIds.size ? walletIds.has(a.id) : isCashAccount(a));
     return accounts
       .filter(target)
-      .map((a) => ({ id: a.id, name: a.name, type: a.type, amount: accountBalance(a.id, accounts, bal) }))
+      .map((a) => ({ id: a.id, name: a.name, type: a.type, point: isPointAsset(a), amount: accountBalance(a.id, accounts, bal) }))
       .filter((x) => x.amount !== 0)
-      .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+      // ポイントは預金と分けて、下にまとめて出す（2026-12-01）
+      .sort((a, b) => (a.point - b.point) || (Math.abs(b.amount) - Math.abs(a.amount)));
   }, [accounts, journals, wallets, period]);
 
   // 未記帳の自動取引。放置すると帳簿が実態からずれるので、開いてすぐ見える場所に置く。
@@ -294,8 +295,12 @@ export default function Dashboard() {
                 <Text style={{ color: t.ac, fontSize: 13.5, fontWeight: '600' }}>口座設定 ›</Text>
               </TouchableOpacity>
             </View>
-            {byAccount.map((x) => (
-              <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+            {byAccount.map((x, i) => (
+              <View key={x.id} style={{ gap: 11 }}>
+              {x.point && !byAccount[i - 1]?.point ? (
+                <Text style={{ color: t.tx3, fontSize: 13.5, letterSpacing: 0.3, fontWeight: '700' }}>ポイント</Text>
+              ) : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
                   <View style={{
                     width: 7, height: 7, borderRadius: 4,
@@ -304,6 +309,7 @@ export default function Dashboard() {
                   <Text style={{ color: t.tx2, fontSize: 14 }} numberOfLines={1}>{x.name}</Text>
                 </View>
                 <Text style={{ color: t.tx, fontSize: 14.5, fontWeight: '600' }}>{faBal(x.amount)}</Text>
+              </View>
               </View>
             ))}
             <Text style={{ color: t.tx3, fontSize: 13 }}>

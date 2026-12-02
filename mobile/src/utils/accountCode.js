@@ -18,6 +18,17 @@ export function nextInvestmentCode(accounts) {
   return nextCode(accounts, 'asset');
 }
 
+/**
+ * ポイントの資産科目のコード（1400 番台・2026-12-01）。ホームでは預金と分けて「ポイント」に出す（bookkeeping.js の isPointAsset）。
+ */
+export function nextPointCode(accounts) {
+  const used = new Set(accounts.map((a) => a.code));
+  for (let n = 1401; n <= 1499; n++) {
+    if (!used.has(String(n))) return String(n);
+  }
+  return nextCode(accounts, 'asset');
+}
+
 /** 指定区分の範囲内で、まだ使われていない最も若いコードを返す。excludeId は編集中の自分自身を除外する用。 */
 export function nextCode(accounts, type, excludeId) {
   const base = CODE_BASE[type] ?? 1000;

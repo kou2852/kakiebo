@@ -122,7 +122,7 @@ export default function CreditBody() {
             <View ref={ci === 0 ? cardRef : undefined} collapsable={false} style={{ borderRadius: 16, padding: 15, backgroundColor: '#26314e' }}>
               <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{c.name}</Text>
               <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: 3 }}>
-                {c.ccClose}日締 → {(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}{c.ccDay}日引落
+                {Number(c.ccClose) >= 31 ? '月末' : `${c.ccClose}日`}締 → {(c.ccDelay || 1) > 1 ? '翌々月' : '翌月'}{Number(c.ccDay) >= 31 ? '月末' : `${c.ccDay}日`}引落
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 18 }}>
                 <View>
