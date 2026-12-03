@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { Alert, Modal, Platform, Text, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Text, TouchableOpacity, View } from 'react-native';
 import AccountPicker from '../../src/components/AccountPicker';
 import { useData } from '../../src/store/DataProvider';
 import { useTheme } from '../../src/theme';
@@ -283,9 +282,19 @@ export default function Wallets() {
             <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
               このカードは、締めと支払いの組を 2 つから選べます。カードの明細や会員サイトで確かめて、使っているほうを選んでください。
             </Text>
-            <SelectBox label="使っている組" options={editing.cycles.map((c, i) => ({ value: i, label: cycleLabel(c) }))}
-              value={editing.cycles.findIndex((c) => Number(editing.ccClose) === c.ccClose && Number(editing.ccDay) === c.ccDay)}
-              onChange={(i) => setEditing((e) => ({ ...e, ...e.cycles[i] }))} />
+            {editing.cycles.map((c, i) => {
+              const on = Number(editing.ccClose) === c.ccClose && Number(editing.ccDay) === c.ccDay;
+              return (
+                <TouchableOpacity key={i} onPress={() => setEditing((e) => ({ ...e, ...c }))}
+                  accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={cycleLabel(c)}
+                  style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 }, i < editing.cycles.length - 1 ? sep(t) : null]}>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? t.ac : t.tx3, alignItems: 'center', justifyContent: 'center' }}>
+                    {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.ac }} /> : null}
+                  </View>
+                  <Text style={{ color: t.tx, fontSize: 16, flex: 1 }}>{cycleLabel(c)}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </Card>
         ) : null}
         {ccFields(set)}
@@ -442,46 +451,5 @@ export default function Wallets() {
       </Card>
       </View>
     </Screen>
-  );
-}
-
-// 押すと一覧が開き、その中から1つ選ぶ箱（2026-12-03）。見た目は AccountPicker と同じ
-function SelectBox({ label, options, value, onChange, placeholder = '選んでください' }) {
-  const t = useTheme();
-  const [open, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
-  const top = Platform.OS === 'android' ? insets.top : 0;
-  const cur = options.find((o) => o.value === value);
-  return (
-    <>
-      <TouchableOpacity onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={label}
-        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 10 }}>
-        <Text style={{ color: t.tx2, fontSize: 15, flex: 1 }}>{label}</Text>
-        <Text style={{ color: cur ? t.tx : t.tx3, fontSize: 15, fontWeight: cur ? '600' : '400', flexShrink: 1 }} numberOfLines={1}>
-          {cur ? cur.label : placeholder}
-        </Text>
-        <Text style={{ color: t.tx3, fontSize: 16 }}>›</Text>
-      </TouchableOpacity>
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: t.bg0 }}>
-          <View style={[{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingTop: 14 + top, backgroundColor: t.bg1 }, sep(t)]}>
-            <Text style={{ color: t.tx, fontSize: 17, fontWeight: '700', flex: 1 }}>{label}</Text>
-            <TouchableOpacity onPress={() => setOpen(false)} style={{ padding: 4 }}>
-              <Text style={{ color: t.ac, fontSize: 15, fontWeight: '600' }}>閉じる</Text>
-            </TouchableOpacity>
-          </View>
-          {options.map((o) => {
-            const on = o.value === value;
-            return (
-              <TouchableOpacity key={String(o.value)} onPress={() => { onChange(o.value); setOpen(false); }}
-                style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, paddingHorizontal: 15, backgroundColor: on ? t.acb : t.bg1 }, sep(t)]}>
-                <Text style={{ color: on ? t.ac : t.tx, fontSize: 16, fontWeight: on ? '700' : '400', flex: 1 }}>{o.label}</Text>
-                {on ? <Text style={{ color: t.ac, fontSize: 16, fontWeight: '800' }}>✓</Text> : null}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </Modal>
-    </>
   );
 }
