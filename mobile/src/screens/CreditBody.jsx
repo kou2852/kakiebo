@@ -4,11 +4,9 @@
 // カード払いは「使った日」と「口座から出る日」が最大2か月ずれる。その間、負債として
 // 帳簿に残り続けるので、締めサイクルごとに利用額・引落予定日・引落済みかを1画面で追えないと
 // 未払残高が実態と合っているか判断できない。レポート内の一覧では足りず、専用画面が要る。
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Animated, Dimensions, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { captureRef } from 'react-native-view-shot';
-import * as MediaLibrary from 'expo-media-library';
 import { useData } from '../store/DataProvider';
 import { useTheme, PIE_COLORS } from '../theme';
 import { Button, Card, Empty, sep } from '../components/ui';
@@ -62,29 +60,6 @@ export default function CreditBody() {
         { text: '記帳', onPress: () => postCCSettlements(items, (d) => save('journals', { id: uid(), ...d })) },
       ]
     );
-  };
-
-  // カードのページを画像にして写真に保存する（2026-12-04・1.0.8）。明細の確認や家族への共有に使う
-  const shotRefs = useRef({});
-  const [saving, setSaving] = useState(false);
-  const saveImage = async (cardId) => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      // 書き込みだけの許可を求める（写真を読む必要はない）
-      const perm = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
-      if (!perm.granted) {
-        Alert.alert('写真に保存できません', '設定アプリで、くろふくぼに写真への追加を許可してください。');
-        return;
-      }
-      const uri = await captureRef(shotRefs.current[cardId], { format: 'png', quality: 1 });
-      await MediaLibrary.saveToLibraryAsync(uri);
-      Alert.alert('写真に保存しました');
-    } catch (e) {
-      Alert.alert('保存できませんでした', String(e?.message || e));
-    } finally {
-      setSaving(false);
-    }
   };
 
   if (loading) return <Empty text="読み込み中…" />;
@@ -143,8 +118,6 @@ export default function CreditBody() {
 
         return (
           <View key={c.id} style={{ width: pageW, gap: 9, marginRight: GAP }}>
-            {/* ここから下を画像にする。背景色を付けないと透明な画像になる */}
-            <View ref={(el) => { shotRefs.current[c.id] = el; }} collapsable={false} style={{ gap: 9, backgroundColor: t.bg0 }}>
             {/* カード本体。締め・引落の条件と未払残高を1枚に収める */}
             <View ref={ci === 0 ? cardRef : undefined} collapsable={false} style={{ borderRadius: 16, padding: 15, backgroundColor: '#26314e' }}>
               <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{c.name}</Text>
@@ -255,8 +228,6 @@ export default function CreditBody() {
                 );
               })}</View>}
             </Card>
-            </View>
-            <Button label={saving ? '保存中…' : 'この画面を写真に保存'} variant="ghost" onPress={() => saveImage(c.id)} />
           </View>
         );
       })}
