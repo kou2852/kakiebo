@@ -115,16 +115,27 @@ export default function Wallets() {
     tour?.saved('wallet');
   };
 
+  // 引落口座をその場で作る（2026-12-04）。カードの入力の中で銀行を選ぶと、その名前の資産の科目と口座を作り、引落口座にする。
+  // 別の画面へ行って口座を作ってから戻る手間をなくす。返り値は [引落口座の科目 id, 書き込み]
+  const bankFor = (e) => {
+    const bank = (e.newBank || '').trim();
+    if (!bank) return [e.ccFrom, []];
+    const acc = { id: uid(), name: uniqueName(bank, new Set(accounts.map((a) => a.name))), code: nextCode(accounts, 'asset'), type: 'asset', hidden: 0 };
+    return [acc.id, [upsert('accounts', acc), upsert('wallets', { id: uid(), name: acc.name, accountId: acc.id })]];
+  };
+
   // カードの新規作成。負債の科目＋口座＋（任意で）引落設定と次回の引落額を一度に作る。
   // 勘定科目の画面で「負債」を選んで作るのと同じ結果。
   const commitCard = () => {
     const name = editing.name.trim();
     if (!name) return;
     const id = uid();
-    const cc = editing.ccClose && editing.ccDay && editing.ccFrom
-      ? { ccClose: Number(editing.ccClose), ccDay: Number(editing.ccDay), ccDelay: Number(editing.ccDelay) || 1, ccFrom: editing.ccFrom }
+    const [from, bankIntents] = bankFor(editing);
+    const cc = editing.ccClose && editing.ccDay && from
+      ? { ccClose: Number(editing.ccClose), ccDay: Number(editing.ccDay), ccDelay: Number(editing.ccDelay) || 1, ccFrom: from }
       : {};
     const intents = [
+      ...bankIntents,
       upsert('accounts', { id, name, code: nextCode(accounts, 'liability'), type: 'liability', hidden: 0, ...cc }),
       upsert('wallets', { id: uid(), name, accountId: id }),
     ];
@@ -155,8 +166,9 @@ export default function Wallets() {
   const commitCardEdit = () => {
     const name = editing.name.trim();
     if (!name || !linked) return;
-    const cc = editing.ccClose && editing.ccDay && editing.ccFrom
-      ? { ccClose: Number(editing.ccClose), ccDay: Number(editing.ccDay), ccDelay: Number(editing.ccDelay) || 1, ccFrom: editing.ccFrom }
+    const [from, bankIntents] = bankFor(editing);
+    const cc = editing.ccClose && editing.ccDay && from
+      ? { ccClose: Number(editing.ccClose), ccDay: Number(editing.ccDay), ccDelay: Number(editing.ccDelay) || 1, ccFrom: from }
       : {};
     // カード設定は作り直す（外した設定を残さない。accounts.jsx と同じ）。ほかの項目は引き継ぐ
     // eslint-disable-next-line no-unused-vars
@@ -169,6 +181,7 @@ export default function Wallets() {
     const byId = new Map(renamed.map((j) => [j.id, j]));
     const js = renamed.length ? journals.map((j) => byId.get(j.id) || j) : journals;
     const intents = [
+      ...bankIntents,
       upsert('wallets', { ...wallets.find((w) => w.id === editing.id), id: editing.id || uid(), name, accountId: linked.id }),
       upsert('accounts', account),
       ...renamed.map((j) => upsert('journals', j)),
@@ -203,9 +216,41 @@ export default function Wallets() {
           value={Number(editing.ccDelay) || 1} onChange={set('ccDelay')} />
       </Field>
       {/* 押すと一覧が開き、その中から選ぶ（2026-12-03）。横並びのボタンだと右端が画面の外に隠れていた */}
-      <AccountPicker label="引落口座" placeholder="選んでください" value={editing.ccFrom} onChange={set('ccFrom')}
-        accounts={selectable(accounts, [editing.ccFrom]).filter((a) => a.type === 'asset')}
-        wallets={wallets.filter((w) => accOf(w.accountId)?.type === 'asset')} />
+      {editing.newBank != null ? (
+        // 引落口座を新しく作る。銀行の一覧から選ぶか、名前を入れる。保存すると口座ができる
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={{ color: t.tx2, fontSize: 15, flex: 1 }}>引落口座を新しく作る</Text>
+            <TouchableOpacity onPress={() => setEditing((e) => ({ ...e, newBank: null }))} style={{ padding: 4 }}>
+              <Text style={{ color: t.ac, fontSize: 14, fontWeight: '600' }}>やめる</Text>
+            </TouchableOpacity>
+          </View>
+          <Input value={editing.newBank} onChangeText={set('newBank')} placeholder="口座の名前（下から選べます）" />
+          <View>
+            {INSTITUTIONS.filter((x) => x.kind === 'bank').map((x, i, arr) => {
+              const on = editing.newBank === x.name;
+              return (
+                <TouchableOpacity key={x.name} onPress={() => set('newBank')(x.name)}
+                  accessibilityRole="radio" accessibilityState={{ selected: on }}
+                  style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }, i < arr.length - 1 ? sep(t) : null]}>
+                  <Text style={{ color: on ? t.ac : t.tx, fontSize: 15, fontWeight: on ? '700' : '400', flex: 1 }}>{x.name}</Text>
+                  {on ? <Text style={{ color: t.ac, fontSize: 15, fontWeight: '800' }}>✓</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      ) : (
+        <>
+          <AccountPicker label="引落口座" placeholder="選んでください" value={editing.ccFrom} onChange={set('ccFrom')}
+            accounts={selectable(accounts, [editing.ccFrom]).filter((a) => a.type === 'asset')}
+            wallets={wallets.filter((w) => accOf(w.accountId)?.type === 'asset')} />
+          {/* 引落口座がまだ無い人のために、ここで作れるようにする（2026-12-04） */}
+          <TouchableOpacity onPress={() => setEditing((e) => ({ ...e, newBank: '', ccFrom: '' }))} style={{ paddingVertical: 8 }}>
+            <Text style={{ color: t.ac, fontSize: 14, fontWeight: '600' }}>＋ 引落口座を新しく作る</Text>
+          </TouchableOpacity>
+        </>
+      )}
     </Card>
   );
 

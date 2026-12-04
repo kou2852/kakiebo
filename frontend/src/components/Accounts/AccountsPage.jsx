@@ -140,17 +140,27 @@ export default function AccountsPage() {
     if (quickAccount.type === 'liability' && !quickCcFrom) { toast('引落口座を選択してください'); return; }
     if (quickAccount.type === 'liability' && quickCycles && !(quickCcClose && quickCcDay)) { toast('締めと支払いの組を選んでください'); return; }
     try {
+      // 引落口座を「新しく作る」で選んだときは、先にその銀行の資産の科目と口座を作る（2026-12-04）
+      let ccFrom = quickCcFrom;
+      let ws = wallets; // 下で口座を続けて足すので、足した後の一覧を引き継ぐ（古い一覧で上書きしない）
+      if (quickAccount.type === 'liability' && quickCcFrom.startsWith('new:')) {
+        const bankName = uniqueName(quickCcFrom.slice(4), new Set(accounts.map((a) => a.name)));
+        const bank = await addAccount({ name: bankName, type: 'asset', code: nextCode(accounts, 'asset'), note: '' });
+        ws = [...ws, { id: uid(), name: bankName, accountId: bank.id, defaultTagName: '', defaultTagColor: '#888', note: '' }];
+        await saveWallets(ws);
+        ccFrom = bank.id;
+      }
       const data = { name, type: quickAccount.type, code: quickAccount.point ? nextPointCode(accounts) : nextCode(accounts, quickAccount.type), note: '' };
       if (quickAccount.type === 'liability') {
         data.ccClose = parseInt(quickCcClose) || 0;
         data.ccDay = parseInt(quickCcDay) || 0;
         data.ccDelay = parseInt(quickCcDelay) || 1;
-        data.ccFrom = quickCcFrom || '';
+        data.ccFrom = ccFrom || '';
       }
       const created = await addAccount(data);
       // 科目だけ作って口座を作らないと、プリセットも残高の配分も使えないまま増えていく
       if (quickWallet) {
-        await saveWallets([...wallets, {
+        await saveWallets([...ws, {
           id: uid(), name, accountId: created.id,
           defaultTagName: '', defaultTagColor: '#888', note: '',
         }]);
@@ -399,7 +409,13 @@ export default function AccountsPage() {
                 <div className="fg"><label className="fl">引落口座</label>
                   <select className="fc" value={quickCcFrom} onChange={(e) => setQuickCcFrom(e.target.value)}>
                     <option value="">— 選択 —</option>
-                    {quickAssetAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    <optgroup label="登録済みの口座">
+                      {quickAssetAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </optgroup>
+                    {/* まだ口座が無い人は、ここで選ぶと登録と同時に作る（2026-12-04） */}
+                    <optgroup label="新しく作る">
+                      {INSTITUTIONS.filter((x) => x.kind === 'bank').map((x) => <option key={x.name} value={`new:${x.name}`}>{x.name}（新しく作る）</option>)}
+                    </optgroup>
                   </select>
                 </div>
               </div>

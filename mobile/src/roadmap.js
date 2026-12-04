@@ -20,7 +20,6 @@ export const ROADMAP = [
     items: [
       'カード・口座・ポイントを一覧から選んで追加',
       'カード・定期取引の自動記帳',
-      'クレジット画面のスクショ',
     ],
   },
   { label: '2027', title: '1月', items: ['Coming Soon'] },
