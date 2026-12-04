@@ -50,13 +50,15 @@ export const INSTITUTIONS = [
   { kind: 'point', name: 'ANAマイル', kana: 'えーえぬえーまいる' },
   { kind: 'point', name: 'JALマイル', kana: 'じゃるまいる' },
   // クレジットカード
+  // カードの締め日・支払日は 2026-12-04 に各社の公式ページ・公式FAQで確かめた（au PAY カードは 15日/10日 → 10日/4日 に直した）。
+  // 楽天カードは楽天市場の利用分だけ25日締め。アメックスは券種で違うので日付を持たない
   { kind: 'card', name: '楽天カード', kana: 'らくてんかーど', ccClose: 31, ccDay: 27, ccDelay: 1 },
   { kind: 'card', name: '三井住友カード', kana: 'みついすみともかーど', cycles: [{ ccClose: 15, ccDay: 10, ccDelay: 1 }, { ccClose: 31, ccDay: 26, ccDelay: 1 }] },
   { kind: 'card', name: 'JCBカード', kana: 'じぇいしーびーかーど', ccClose: 15, ccDay: 10, ccDelay: 1 },
   { kind: 'card', name: '三菱UFJカード', kana: 'みつびしゆーえふじぇいかーど', ccClose: 15, ccDay: 10, ccDelay: 1 },
   { kind: 'card', name: 'イオンカード', kana: 'いおんかーど', ccClose: 10, ccDay: 2, ccDelay: 1 },
   { kind: 'card', name: 'dカード', kana: 'でぃーかーど', ccClose: 15, ccDay: 10, ccDelay: 1 },
-  { kind: 'card', name: 'au PAY カード', kana: 'えーゆーぺいかーど', ccClose: 15, ccDay: 10, ccDelay: 1 },
+  { kind: 'card', name: 'au PAY カード', kana: 'えーゆーぺいかーど', ccClose: 10, ccDay: 4, ccDelay: 1 },
   { kind: 'card', name: 'PayPayカード', kana: 'ぺいぺいかーど', ccClose: 31, ccDay: 27, ccDelay: 1 },
   { kind: 'card', name: 'セゾンカード', kana: 'せぞんかーど', ccClose: 10, ccDay: 4, ccDelay: 1 },
   { kind: 'card', name: 'エポスカード', kana: 'えぽすかーど', cycles: [{ ccClose: 27, ccDay: 27, ccDelay: 1 }, { ccClose: 4, ccDay: 4, ccDelay: 1 }] },
