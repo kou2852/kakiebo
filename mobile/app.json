@@ -125,6 +125,15 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "クレジットカードの画面を画像にして写真に保存するために使います。",
+          "savePhotosPermission": "クレジットカードの画面を画像にして写真に保存するために使います。",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
+        }
+      ],
+      [
         "expo-quick-actions",
         {
           "androidIcons": {
