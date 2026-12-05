@@ -117,6 +117,8 @@ export default function AccountsPage() {
 
   // 一覧から選ぶと、種別・名前（カードは締め日・引落日も）を入れる。日付は後から直せる
   const pickInstitution = (name) => {
+    // カードの「その他」: カードの種別にして名前を空にする（締め日などは手で入れる）
+    if (name === '__otherCard') { selectQuickAccount(quickTypeOf('card')); setQuickName(''); setQuickCycles(null); return; }
     const x = INSTITUTIONS.find((i) => i.name === name);
     if (!x) return;
     selectQuickAccount(quickTypeOf(x.kind));
@@ -350,8 +352,9 @@ export default function AccountsPage() {
                 <optgroup key={g.kind} label={g.label}>
                   {INSTITUTIONS.filter((x) => x.kind === g.kind).map((x) => {
                     const added = accounts.some((a) => a.name === x.name);
-                    return <option key={x.name} value={x.name} disabled={added && x.kind !== 'card'}>{x.name}{added ? '（追加済み）' : ''}</option>;
+                    return <option key={x.name} value={x.name} disabled={added && x.kind !== 'card'}>{x.name}{added && x.kind !== 'card' ? '（追加済み）' : ''}</option>;
                   })}
+                  {g.kind === 'card' && <option value="__otherCard">その他（名前を入れて追加）</option>}
                 </optgroup>
               ))}
             </select>

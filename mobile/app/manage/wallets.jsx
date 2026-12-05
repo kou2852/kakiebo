@@ -282,7 +282,9 @@ export default function Wallets() {
       <Screen>
         <Input value={q} onChangeText={(v) => setEditing((e) => ({ ...e, q: v }))}
           placeholder={isCard ? 'カードの名前で探す' : '銀行・電子マネー・ポイントの名前で探す'} />
-        {shown.length === 0 ? <Empty text="一覧に見つかりません" /> : shown.map((g) => (
+        {shown.length === 0 && !isCard ? <Empty text="一覧に見つかりません" /> : null}
+        {/* カードは一覧の一番下（リクルートの下）に「その他」を置き、押すと名前を打って足す（2026-12-05 指示） */}
+        {(isCard && !shown.length ? [{ kind: 'card', label: 'クレジットカード', items: [] }] : shown).map((g) => (
           <Card key={g.kind} title={g.label}>
             {g.items.map((x) => {
               // カードは2枚目も選べる（名前に番号を付けて足す）。口座・ポイントは同じものを2つ作らない
@@ -293,13 +295,21 @@ export default function Wallets() {
                   accessibilityRole="button" accessibilityLabel={x.name}
                   style={[{ paddingVertical: 11, flexDirection: 'row', alignItems: 'center' }, sep(t)]}>
                   <Text style={{ color: locked ? t.tx3 : t.tx, fontSize: 16, flex: 1 }}>{x.name}</Text>
-                  {added ? <Text style={{ color: t.tx3, fontSize: 13 }}>追加済み</Text> : null}
+                  {/* カードは何枚でも足せるので「追加済み」は出さない（2026-12-05 指示） */}
+                  {locked ? <Text style={{ color: t.tx3, fontSize: 13 }}>追加済み</Text> : null}
                 </TouchableOpacity>
               );
             })}
+            {isCard ? (
+              <TouchableOpacity onPress={manual} accessibilityRole="button" accessibilityLabel="その他"
+                style={{ paddingVertical: 11, flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ color: t.tx, fontSize: 16, flex: 1 }}>その他</Text>
+                <Text style={{ color: t.tx3, fontSize: 13 }}>名前を入れて追加</Text>
+              </TouchableOpacity>
+            ) : null}
           </Card>
         ))}
-        <Button label={isCard ? '一覧に無いカードを追加' : '一覧に無い口座を追加'} variant="ghost" onPress={manual} />
+        {!isCard ? <Button label="一覧に無い口座を追加" variant="ghost" onPress={manual} /> : null}
         <Button label="キャンセル" variant="ghost" onPress={() => setEditing(null)} />
       </Screen>
     );
