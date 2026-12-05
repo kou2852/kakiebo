@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { grant, isActive } from './utils/adFree';
+import { isPurchased, onPurchasedChange } from './iap';
 
 const KEY = 'ads.free';
 const listeners = new Set();
@@ -17,6 +18,8 @@ async function read() {
 
 /** いま広告を消してよいか（広告を出す側の判定用） */
 export async function isAdFreeNow() {
+  // 買い切りで広告を消した人（iOS）は、ずっと出さない（2026-12-05）
+  if (await isPurchased()) return true;
   return isActive(await read());
 }
 
@@ -31,6 +34,13 @@ export async function grantAdFree() {
 /** { active, until } 。期限が来たら自動で false に戻る。 */
 export function useAdFree() {
   const [state, setState] = useState(null);
+  const [bought, setBought] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    isPurchased().then((v) => { if (alive) setBought(v); });
+    const off = onPurchasedChange(setBought);
+    return () => { alive = false; off(); };
+  }, []);
   // 期限の時刻に再計算させるための刻み。時刻が過ぎたら isActive が偽になる。
   const [, setTick] = useState(0);
 
@@ -53,6 +63,7 @@ export function useAdFree() {
     return () => clearTimeout(id);
   }, [state]);
 
+  if (bought) return { active: true, until: null, purchased: true };
   const active = isActive(state);
-  return { active, until: active ? state.until : null };
+  return { active, until: active ? state.until : null, purchased: false };
 }
