@@ -28,7 +28,7 @@ export default function Accounts() {
   const addRef = useTourTarget('account-add');
   const t = useTheme();
   const toast = useToast();
-  const { accounts, journals, commitAll, del } = useData();
+  const { accounts, journals, tags, commitAll, del } = useData();
   const [editing, setEditing] = useState(null); // { id?, name, code, type }
   const [showHidden, setShowHidden] = useState(false);
   // 並び替え（区分の中で、端末ごとに保存する）
@@ -113,6 +113,7 @@ export default function Accounts() {
     const { ccClose, ccDay, ccDelay, ccFrom, ...prev } = accounts.find((a) => a.id === editing.id) || {};
     const intents = [upsert('accounts', {
       ...prev, id, name, code, type: editing.type, hidden: editing.hidden ? 1 : 0, ...cc,
+      defaultTagId: editing.defaultTagId || '',
     })];
     // 自動で作った摘要（開始残高（○○）・クレカ返済: ○○ など）は、作った時点の名前を文字で持つ。名前を変えたら一緒に直す
     if (editing.id) {
@@ -254,6 +255,28 @@ export default function Accounts() {
               <ChipRow options={settleOpts} value={editing.ccFrom}
                 onChange={(v) => setEditing((e) => ({ ...e, ccFrom: v }))} />
             </Field>
+          </Card>
+        ) : null}
+        {/* 科目の既定のタグ（2026-12-04）。記帳でこの科目を選ぶと、タグが空ならこのタグが入る */}
+        {(tags || []).length ? (
+          <Card title="既定のタグ">
+            <Text style={{ color: t.tx3, fontSize: 13, lineHeight: 20 }}>
+              記帳でこの科目を選ぶと、このタグが自動で付きます（記帳の画面で変えられます）。
+            </Text>
+            <View>
+              {[{ id: '', name: 'なし' }, ...tags].map((g, i, arr) => {
+                const on = (editing.defaultTagId || '') === g.id;
+                return (
+                  <TouchableOpacity key={g.id || 'none'} onPress={() => setEditing((e) => ({ ...e, defaultTagId: g.id }))}
+                    accessibilityRole="radio" accessibilityState={{ selected: on }}
+                    style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }, i < arr.length - 1 ? sep(t) : null]}>
+                    {g.color ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: g.color }} /> : null}
+                    <Text style={{ color: on ? t.ac : t.tx, fontSize: 15, fontWeight: on ? '700' : '400', flex: 1 }}>{g.name}</Text>
+                    {on ? <Text style={{ color: t.ac, fontSize: 15, fontWeight: '800' }}>✓</Text> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </Card>
         ) : null}
         {editing.id ? (

@@ -5,7 +5,8 @@ import { getUserId, parseBody, pathParam, ok, created, noContent, badRequest, un
 const SK = (id) => `ACCOUNT#${id}`;
 const VALID_TYPES = ['asset', 'liability', 'equity', 'income', 'expense'];
 // クライアントが更新できるフィールドのホワイトリスト（sys 等の特権フィールドは含めない）
-const EDITABLE_FIELDS = ['name', 'type', 'code', 'note', 'ccClose', 'ccDay', 'ccDelay', 'ccFrom', 'hidden'];
+// defaultTagId: 科目の既定のタグ（2026-12-04）。記帳でこの科目を選ぶとタグが自動で付く。ここに無い項目は保存で消える
+const EDITABLE_FIELDS = ['name', 'type', 'code', 'note', 'ccClose', 'ccDay', 'ccDelay', 'ccFrom', 'hidden', 'defaultTagId'];
 
 /** 文字列フィールドの長さ検証。問題なければ null、あればエラーメッセージ */
 function validateLengths(b) {
@@ -48,6 +49,7 @@ export async function handler(event) {
       note: body.note || '',
       sys: body.sys || 0,
       hidden: body.hidden ? 1 : 0,
+      defaultTagId: body.defaultTagId || '',
       // CC設定 (負債科目のみ)
       ...(body.type === 'liability' && {
         ccClose: body.ccClose || 0,

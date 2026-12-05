@@ -66,6 +66,15 @@ export default function JournalForm({ initial, date, type, onSubmit, submitLabel
   // 記帳のツアー③は、金額を入れた・費目を選んだ・支払方法を選んだ、を本人の操作で見て先へ進める（2026-10-19）
   const tour = useTour();
   const setTour = (k, signal, ok) => (v) => { set(k)(v); if (ok(v)) tour?.saved(signal); };
+  // 科目を選んだら、その科目の既定のタグを入れる（2026-12-04）。タグをもう入れてあれば触らない
+  const pickAccount = (k, signal) => (v) => {
+    const tagId = accounts.find((a) => a.id === v)?.defaultTagId;
+    setF((p) => {
+      const empty = !p.tagLocked && !p.tagRatio && !(p.tagRows || []).some((r) => r.tagId);
+      return { ...p, [k]: v, ...(tagId && empty && tags.some((g) => g.id === tagId) ? { tagRows: [{ tagId, amount: '' }] } : {}) };
+    });
+    tour?.saved(signal);
+  };
 
   const spec = TYPES.find((x) => x.value === f.type);
   // 非表示の科目は候補から外す。いま選ばれている科目（編集中の仕訳・当てたプリセット）は残す。
@@ -167,12 +176,12 @@ export default function JournalForm({ initial, date, type, onSubmit, submitLabel
       <Card title="科目" style={{ paddingVertical: 4 }}>
         <AccountPicker
           label={f.type === 'in' ? '入金先' : f.type === 'out' ? '費目' : '振替先（入る側）'}
-          accounts={drOpts} value={dr} onChange={setTour('drId', 'expense', () => true)} wallets={wallets}
+          accounts={drOpts} value={dr} onChange={pickAccount('drId', 'expense')} wallets={wallets}
         />
         <View style={{ height: 1, backgroundColor: t.bd }} />
         <AccountPicker
           label={f.type === 'in' ? '収入元' : f.type === 'out' ? '支払方法' : '振替元（出る側）'}
-          accounts={crOpts} value={cr} onChange={setTour('crId', 'payment', () => true)} wallets={wallets}
+          accounts={crOpts} value={cr} onChange={pickAccount('crId', 'payment')} wallets={wallets}
         />
       </Card>
       </View>

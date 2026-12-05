@@ -112,6 +112,20 @@ export default function JournalModal({ open, onClose, editId, copyId = null, pre
     setLines((prev) => prev.map((l) => l.id === id ? { ...l, [field]: value } : l));
   }, []);
 
+  // 科目を選んだら、その科目の既定のタグを行に入れる（2026-12-04）。タグをもう入れた行は触らない。
+  // 比率1の presetSplits にしておくと、金額を入れたときに全額へ広がる（プリセットと同じ仕組み）
+  const pickAccount = (id, accountId) => {
+    const tagId = accounts.find((a) => a.id === accountId)?.defaultTagId;
+    setLines((prev) => prev.map((l) => {
+      if (l.id !== id) return l;
+      const next = { ...l, accountId };
+      if (tagId && tags.some((g) => g.id === tagId) && !l.splits?.length && !l.presetSplits?.length) {
+        next.presetSplits = [{ tagId, amount: 1 }]; next.presetAmount = 1;
+      }
+      return next;
+    }));
+  };
+
   const removeLine = useCallback((id) => {
     setLines((prev) => prev.filter((l) => l.id !== id));
   }, []);
@@ -224,7 +238,7 @@ export default function JournalModal({ open, onClose, editId, copyId = null, pre
 
       {lines.map((line) => (
         <div key={line.id} className="je-line">
-          <select className="fc" value={line.accountId} onChange={(e) => updateLine(line.id, 'accountId', e.target.value)}>
+          <select className="fc" value={line.accountId} onChange={(e) => pickAccount(line.id, e.target.value)}>
             <option value="">— 選択 —</option>
             {sortedAccounts.map((a) => (
               <option key={a.id} value={a.id}>{a.code ? `${a.code} ` : ''}{a.name}</option>

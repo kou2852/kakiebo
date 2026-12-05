@@ -13,13 +13,14 @@ import Modal from '../Common/Modal';
 const CREATE_PL = '__create_pl__';
 
 export default function AccountModal({ open, onClose, editId, defaultType, prefill }) {
-  const { accounts, journals, wallets, presets, addAccount, updateAccount, addJournal, updateJournal, saveWallets } = useData();
+  const { accounts, journals, wallets, presets, tags, addAccount, updateAccount, addJournal, updateJournal, saveWallets } = useData();
   const toast = useToast();
 
   const [name, setName] = useState('');
   const [type, setType] = useState('asset');
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
+  const [defaultTagId, setDefaultTagId] = useState(''); // 既定のタグ（2026-12-04）
   const [ccClose, setCcClose] = useState('');
   const [ccDay, setCcDay] = useState('');
   const [ccDelay, setCcDelay] = useState('1');
@@ -135,7 +136,7 @@ export default function AccountModal({ open, onClose, editId, defaultType, prefi
     if (editId) {
       const a = accounts.find((x) => x.id === editId);
       if (a) {
-        setName(a.name); setType(a.type); setCode(a.code || ''); setNote(a.note || '');
+        setName(a.name); setType(a.type); setCode(a.code || ''); setNote(a.note || ''); setDefaultTagId(a.defaultTagId || '');
         setCcClose(a.ccClose || ''); setCcDay(a.ccDay || ''); setCcDelay(String(a.ccDelay || 1)); setCcFrom(a.ccFrom || '');
         // 1つでも入っていればカードとして設定しかけている
         setUseCard(!!(a.ccClose || a.ccDay || a.ccFrom));
@@ -153,6 +154,7 @@ export default function AccountModal({ open, onClose, editId, defaultType, prefi
       setName(prefill?.name || ''); setType(initialType);
       setCode(initialCode);
       setNote('');
+      setDefaultTagId('');
       // テンプレのクレカ（コード21xx or 名称にカード）は最初からON＋よくある既定値。ローン系はOFF。
       const cardOn = initialType === 'liability'
         && (/^21/.test(String(initialCode)) || /カード/.test(prefill?.name || ''));
@@ -200,7 +202,7 @@ export default function AccountModal({ open, onClose, editId, defaultType, prefi
     if (trimmedCode && accounts.some((a) => a.code === trimmedCode && a.id !== editId)) {
       toast(`コード${trimmedCode}は既に使われています`); return;
     }
-    const data = { name: name.trim(), type, code: trimmedCode, note: note.trim() };
+    const data = { name: name.trim(), type, code: trimmedCode, note: note.trim(), defaultTagId };
     if (type === 'liability') {
       if (!useCard) {
         data.ccClose = 0; data.ccDay = 0; data.ccDelay = 1; data.ccFrom = '';
@@ -281,6 +283,15 @@ export default function AccountModal({ open, onClose, editId, defaultType, prefi
           />
         </div>
         <div className="fg"><label className="fl">備考</label><input type="text" className="fc" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        {tags.length > 0 && (
+          <div className="fg"><label className="fl">既定のタグ</label>
+            <select className="fc" value={defaultTagId} onChange={(e) => setDefaultTagId(e.target.value)}>
+              <option value="">なし</option>
+              {tags.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+            <div style={{ fontSize: 11, color: 'var(--tx3)', marginTop: 4 }}>記帳でこの科目を選ぶと、このタグが自動で付きます</div>
+          </div>
+        )}
         {showOpeningBalance && (
           <div className="fg" data-tour="opening-balance">
             <label className="fl">{type === 'asset' ? 'いまの残高（任意）' : isCardInput ? '次回の引落額（任意）' : 'いまの残高・借入額（任意）'}</label>

@@ -6,7 +6,7 @@
 // カードの ccClose・ccDay・ccDelay は、よく使われている締め日・引落日（31 = 月末）。カードによっては選べるので、
 // 選んだあとに直せる。決まった日が無いカード（会員ごとに違うもの）は入れない。
 // 締めと支払いの組を 2 つから選べるカードは cycles に並べ、選ぶまで日付を入れない（違う組で記帳しないため）。
-export const INSTITUTIONS = [
+const LIST = [
   // 銀行
   { kind: 'bank', name: '三菱UFJ銀行', kana: 'みつびしゆーえふじぇいぎんこう' },
   { kind: 'bank', name: '三井住友銀行', kana: 'みついすみともぎんこう' },
@@ -68,6 +68,10 @@ export const INSTITUTIONS = [
   { kind: 'card', name: 'Amazon Mastercard', kana: 'あまぞんますたーかーど', ccClose: 31, ccDay: 26, ccDelay: 1 },
   { kind: 'card', name: 'アメリカン・エキスプレス', kana: 'あめりかんえきすぷれす あめっくす' },
 ];
+
+// カードは名前の昇順（読みのあいうえお順）に並べる（2026-12-04 指示）。ほかの種類は書いた順のまま
+const byKana = (a, b) => (a.kana || a.name).localeCompare(b.kana || b.name, 'ja');
+export const INSTITUTIONS = [...LIST.filter((x) => x.kind !== 'card'), ...LIST.filter((x) => x.kind === 'card').sort(byKana)];
 
 export const INSTITUTION_KINDS = [
   { kind: 'bank', label: '銀行' },
