@@ -11,7 +11,6 @@ import { ADS_ENABLED } from './Ad';
 import { EVERY } from '../utils/adPacing';
 import { entriesUntilAd } from './Interstitial';
 import { useAuth } from '../store/AuthProvider';
-import { IAP_AVAILABLE, buyRemoveAds, fetchPrice, restoreRemoveAds } from '../iap';
 
 const clock = (ms) => {
   const d = new Date(ms);
@@ -21,7 +20,7 @@ const clock = (ms) => {
 export default function AdFreeCard() {
   const t = useTheme();
   const toast = useToast();
-  const { active, until, purchased } = useAdFree();
+  const { active, until } = useAdFree();
   const [busy, setBusy] = useState(false);
   // 記帳のあとの全画面広告は、ゲストだけに EVERY 件ごとに出る（Interstitial.js）。あと何件かを添える
   const guest = !useAuth()?.signedIn;
@@ -44,48 +43,6 @@ export default function AdFreeCard() {
 
   const note = { color: t.tx3, fontSize: 13.5, lineHeight: 20 };
 
-  // 買い切りで広告をずっと消す（iOS だけ・2026-12-05）。値段は App Store の表示をそのまま出す
-  const [price, setPrice] = useState(null);
-  const [buying, setBuying] = useState(false);
-  useEffect(() => {
-    if (!IAP_AVAILABLE || purchased) return undefined;
-    let alive = true;
-    fetchPrice().then((p) => { if (alive) setPrice(p); });
-    return () => { alive = false; };
-  }, [purchased]);
-  const buy = async () => {
-    setBuying(true);
-    const r = await buyRemoveAds();
-    setBuying(false);
-    if (r === 'ok') toast('ありがとうございます。広告を出さなくしました');
-    else if (r === 'error') Alert.alert('購入できませんでした', '通信と App Store へのサインインを確かめて、もう一度お試しください。');
-  };
-  const restore = async () => {
-    setBuying(true);
-    const r = await restoreRemoveAds();
-    setBuying(false);
-    if (r === 'restored') toast('購入を復元しました。広告を出さなくしました');
-    else if (r === 'none') Alert.alert('復元できる購入がありません', 'この Apple ID では「広告を消す」を購入していないようです。');
-    else Alert.alert('復元できませんでした', '通信と App Store へのサインインを確かめて、もう一度お試しください。');
-  };
-  const buyBox = !IAP_AVAILABLE ? null : (
-    <View style={{ borderTopWidth: 1, borderTopColor: t.bd || t.bg3, paddingTop: 12, gap: 8 }}>
-      <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告をずっと消す（買い切り）</Text>
-      <Text style={note}>一度買うと、この Apple ID ではバナーも全画面の広告も出なくなります。月額ではありません。</Text>
-      <Button label={buying ? '処理中…' : price ? `購入する（${price}）` : '購入する'} onPress={buy} disabled={buying || !price} />
-      <Button label="購入を復元" variant="ghost" onPress={restore} disabled={buying} />
-    </View>
-  );
-
-  if (purchased) {
-    return (
-      <>
-        <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告を消す（買い切り）を購入済みです</Text>
-        <Text style={note}>バナーも全画面の広告も出ません。ご購入ありがとうございます。</Text>
-      </>
-    );
-  }
-
   // 全画面広告の回数（広告の無い版では出さない）
   const pacing = !ADS_ENABLED ? null : (
     <View style={{ backgroundColor: t.bg3, borderRadius: 10, padding: 10, gap: 2 }}>
@@ -106,7 +63,6 @@ export default function AdFreeCard() {
         <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告をオフにしています</Text>
         <Text style={note}>{clock(until)} まで、バナーも全画面の広告も出ません。日付が変わると、また表示されます。</Text>
         {pacing}
-        {buyBox}
       </>
     );
   }
@@ -118,7 +74,6 @@ export default function AdFreeCard() {
       <Button label={busy ? '読み込み中…' : '▶  動画を見て、今日は広告を消す'} onPress={watch} disabled={busy} />
       <Text style={note}>動画は30秒ほどです。途中で閉じると広告は消えません。見るのは、ボタンを押したときだけです。</Text>
       {pacing}
-      {buyBox}
     </>
   );
 }
