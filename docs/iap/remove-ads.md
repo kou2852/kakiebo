@@ -1,8 +1,19 @@
-# 広告を消す（iOS 買い切り）— 提出用メモ
+# 広告を消す（iOS・買い切り／月額／年額）— 提出用メモ
 
 コード: `mobile/src/iap.js`・`mobile/src/components/AdFreeCard.jsx`（76c4f9c・9e833bf）。iOS だけ。Android は部品ごと外す（package.json の autolinking exclude）。
 
-## 1. App Store Connect に入れる値
+## 0. 2026-12-06 決定：3択（案A）
+
+| 商品 | 種類 | 製品 ID | 価格 |
+|---|---|---|---|
+| 買い切り | 非消耗型 | `com.kurofukubo.app.removeads` | 1,500円 |
+| 年額 | 自動更新サブスク（1年） | `com.kurofukubo.app.removeads.yearly` | 1,000円 |
+| 月額 | 自動更新サブスク（1か月） | `com.kurofukubo.app.removeads.monthly` | 150円 |
+
+月額と年額は同じサブスクリプショングループ（参照名 `Remove Ads`）に入れる。グループ内の順位は 年額＝1・月額＝2（上位から下位への変更は即時、下位への変更は次の更新から）。
+各サブスクにも 表示名・説明・審査用スクリーンショットが要る。グループにも日本語の表示名（`広告を消す`）が要る。
+
+## 1. App Store Connect に入れる値（買い切り）
 
 | 項目 | 値 |
 |---|---|
@@ -23,6 +34,8 @@
 ```
 In-App Purchase "広告を消す" (com.kurofukubo.app.removeads, non-consumable)
 removes all banner and interstitial ads permanently.
+Auto-renewable subscriptions com.kurofukubo.app.removeads.monthly / .yearly
+remove the same ads while the subscription is active.
 
 Where to find it:
 Settings tab → 広告 (Ads). Also from the "広告を消す" button at the
@@ -60,5 +73,6 @@ The purchase is tied to the Apple ID, not to an app account.
 3. TestFlight の 1.0.8 で 設定 → 広告 → 値段が表示されるか
 4. 購入 → 広告（バナー・記帳後の全画面）が消えるか
 5. アプリを消して入れ直す → 「購入を復元」で戻るか
-6. 購入をキャンセル → エラー表示が出ないか（何も起きないのが正しい）
-7. 機内モードで「購入する」→ 「購入できませんでした」が出るか
+6. 月額を購入 → 広告が消える。設定 → 広告 に「定期購入をご利用中」と「サブスクリプションを管理」が出る（Sandbox の月額は数分で更新・数回で終わる。終わったあとアプリに戻ると広告が戻る）
+7. 購入をキャンセル → エラー表示が出ないか（何も起きないのが正しい）
+8. 機内モードで「購入する」→ 「購入できませんでした」が出るか

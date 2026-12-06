@@ -1,7 +1,7 @@
 // 「動画を見て、今日は広告を消す」の中身。設定の「広告」画面とホーム右下の「広告を消す」で同じものを使う（2026-10-17）。
 // 動画広告を最後まで見ると、その日の終わりまで広告（バナーと全画面）を出さない。押したときだけ動画を出す。
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Button } from './ui';
 import { useToast } from '../store/ToastProvider';
@@ -11,7 +11,7 @@ import { ADS_ENABLED } from './Ad';
 import { EVERY } from '../utils/adPacing';
 import { entriesUntilAd } from './Interstitial';
 import { useAuth } from '../store/AuthProvider';
-import { IAP_AVAILABLE, buyRemoveAds, fetchPrice, restoreRemoveAds } from '../iap';
+import { IAP_AVAILABLE, buyRemoveAds, fetchPrices, openManageSubscriptions, restoreRemoveAds } from '../iap';
 
 const clock = (ms) => {
   const d = new Date(ms);
@@ -44,18 +44,18 @@ export default function AdFreeCard() {
 
   const note = { color: t.tx3, fontSize: 13.5, lineHeight: 20 };
 
-  // 買い切りで広告をずっと消す（iOS だけ・2026-12-05）。値段は App Store の表示をそのまま出す
-  const [price, setPrice] = useState(null);
+  // 広告をずっと消す（iOS だけ）。2026-12-06：買い切り・月額・年額の3択。値段は App Store の表示をそのまま出す
+  const [prices, setPrices] = useState({ life: null, monthly: null, yearly: null });
   const [buying, setBuying] = useState(false);
   useEffect(() => {
-    if (!IAP_AVAILABLE || purchased) return undefined;
+    if (!IAP_AVAILABLE || purchased === 'life') return undefined;
     let alive = true;
-    fetchPrice().then((p) => { if (alive) setPrice(p); });
+    fetchPrices().then((p) => { if (alive) setPrices(p); });
     return () => { alive = false; };
   }, [purchased]);
-  const buy = async () => {
+  const buy = async (plan) => {
     setBuying(true);
-    const r = await buyRemoveAds();
+    const r = await buyRemoveAds(plan);
     setBuying(false);
     if (r === 'ok') toast('ありがとうございます。広告を出さなくしました');
     else if (r === 'pending') Alert.alert('承認を待っています', '承認されると、広告が出なくなります。');
@@ -69,20 +69,51 @@ export default function AdFreeCard() {
     else if (r === 'none') Alert.alert('復元できる購入がありません', 'この Apple ID では「広告を消す」を購入していないようです。');
     else Alert.alert('復元できませんでした', '通信と App Store へのサインインを確かめて、もう一度お試しください。');
   };
+  const link = { color: t.ac, fontSize: 13, textDecorationLine: 'underline' };
+  // Apple の審査で求められる：期間・値段・自動更新であること・利用規約とプライバシーポリシーへのリンク
+  const legal = (
+    <View style={{ gap: 4 }}>
+      <Text style={note}>月額・年額は自動で更新されます。期間が終わる24時間前までに解約しない限り、同じ料金で更新されます。解約は App Store の「サブスクリプション」から行えます。</Text>
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <Text style={link} onPress={() => Linking.openURL('https://kurofukubo.com/terms.html')}>利用規約</Text>
+        <Text style={link} onPress={() => Linking.openURL('https://kurofukubo.com/privacy.html')}>プライバシーポリシー</Text>
+      </View>
+    </View>
+  );
+  const plan = (key, title, sub, price) => (
+    <Button key={key} label={buying ? '処理中…' : `${title}  ${price || '—'}${sub}`} onPress={() => buy(key)} disabled={buying || !price} variant={key === 'life' ? undefined : 'ghost'} />
+  );
   const buyBox = !IAP_AVAILABLE ? null : (
     <View style={{ borderTopWidth: 1, borderTopColor: t.bd || t.bg3, paddingTop: 12, gap: 8 }}>
-      <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告をずっと消す（買い切り）</Text>
-      <Text style={note}>一度買うと、この Apple ID ではバナーも全画面の広告も出なくなります。月額ではありません。</Text>
-      <Button label={buying ? '処理中…' : price ? `購入する（${price}）` : '購入する'} onPress={buy} disabled={buying || !price} />
+      <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告をずっと消す</Text>
+      <Text style={note}>購入すると、この Apple ID ではバナーも全画面の広告も出なくなります。</Text>
+      {plan('life', '買い切り', '', prices.life)}
+      {plan('yearly', '年額', '／年', prices.yearly)}
+      {plan('monthly', '月額', '／月', prices.monthly)}
       <Button label="購入を復元" variant="ghost" onPress={restore} disabled={buying} />
+      {legal}
     </View>
   );
 
-  if (purchased) {
+  if (purchased === 'life') {
     return (
       <>
         <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告を消す（買い切り）を購入済みです</Text>
         <Text style={note}>バナーも全画面の広告も出ません。ご購入ありがとうございます。</Text>
+      </>
+    );
+  }
+  if (purchased === 'sub') {
+    return (
+      <>
+        <Text style={{ color: t.tx, fontSize: 16, fontWeight: '700' }}>広告を消す（定期購入）をご利用中です</Text>
+        <Text style={note}>バナーも全画面の広告も出ません。解約やプランの変更は App Store の「サブスクリプション」で行えます。</Text>
+        <Button label="サブスクリプションを管理" variant="ghost" onPress={openManageSubscriptions} />
+        <View style={{ borderTopWidth: 1, borderTopColor: t.bd || t.bg3, paddingTop: 12, gap: 8 }}>
+          <Text style={note}>買い切りに切り替える場合は、購入したあとに定期購入を解約してください（自動では解約されません）。</Text>
+          {plan('life', '買い切り', '', prices.life)}
+          {legal}
+        </View>
       </>
     );
   }

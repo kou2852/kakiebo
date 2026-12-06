@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { grant, isActive } from './utils/adFree';
-import { isPurchased, onPurchasedChange } from './iap';
+import { getPurchaseKind, isPurchased, onPurchasedChange } from './iap';
 
 const KEY = 'ads.free';
 const listeners = new Set();
@@ -34,10 +34,10 @@ export async function grantAdFree() {
 /** { active, until } 。期限が来たら自動で false に戻る。 */
 export function useAdFree() {
   const [state, setState] = useState(null);
-  const [bought, setBought] = useState(false);
+  const [bought, setBought] = useState(''); // 'life' | 'sub' | ''
   useEffect(() => {
     let alive = true;
-    isPurchased().then((v) => { if (alive) setBought(v); });
+    getPurchaseKind().then((v) => { if (alive) setBought(v); });
     const off = onPurchasedChange(setBought);
     return () => { alive = false; off(); };
   }, []);
@@ -63,7 +63,7 @@ export function useAdFree() {
     return () => clearTimeout(id);
   }, [state]);
 
-  if (bought) return { active: true, until: null, purchased: true };
+  if (bought) return { active: true, until: null, purchased: bought };
   const active = isActive(state);
   return { active, until: active ? state.until : null, purchased: false };
 }
