@@ -52,7 +52,8 @@ export async function startIap() {
   try {
     await m.initConnection();
     m.purchaseUpdatedListener(async (p) => {
-      if (p?.productId !== REMOVE_ADS_ID) return;
+      // 保護者の承認待ち（承認と購入のリクエスト）などは、まだ買えていない
+      if (p?.productId !== REMOVE_ADS_ID || p.purchaseState !== 'purchased') return;
       await setPurchased(true);
       await m.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
     });
@@ -72,14 +73,21 @@ export async function fetchPrice() {
   } catch { return null; }
 }
 
-/** 購入。結果は 'ok' | 'cancelled' | 'error' */
+/** 購入。結果は 'ok' | 'pending' | 'cancelled' | 'error' */
 export async function buyRemoveAds() {
   const m = mod();
   if (!m) return 'error';
   try {
     await startIap();
-    await m.requestPurchase({ request: { apple: { sku: REMOVE_ADS_ID } }, type: 'in-app' });
-    // 成功は purchaseUpdatedListener に来る。来るまで少し待つ
+    const r = await m.requestPurchase({ request: { apple: { sku: REMOVE_ADS_ID } }, type: 'in-app' });
+    const p = Array.isArray(r) ? r.find((x) => x?.productId === REMOVE_ADS_ID) : r;
+    if (p?.productId === REMOVE_ADS_ID && p.purchaseState === 'purchased') {
+      await setPurchased(true);
+      await m.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+      return 'ok';
+    }
+    if (p?.purchaseState === 'pending') return 'pending';
+    // 結果が返らなかったときは purchaseUpdatedListener に来るのを少し待つ
     for (let i = 0; i < 20 && !(await isPurchased()); i += 1) await new Promise((r) => setTimeout(r, 250));
     return (await isPurchased()) ? 'ok' : 'error';
   } catch (e) {

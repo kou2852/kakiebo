@@ -58,6 +58,7 @@ export default function AdFreeCard() {
     const r = await buyRemoveAds();
     setBuying(false);
     if (r === 'ok') toast('ありがとうございます。広告を出さなくしました');
+    else if (r === 'pending') Alert.alert('承認を待っています', '承認されると、広告が出なくなります。');
     else if (r === 'error') Alert.alert('購入できませんでした', '通信と App Store へのサインインを確かめて、もう一度お試しください。');
   };
   const restore = async () => {
