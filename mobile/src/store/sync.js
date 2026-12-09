@@ -11,6 +11,7 @@ import * as api from '../api/client';
 import * as coll from '../api/collections';
 import { open, seal } from '../crypto';
 import { applyIntents } from '../db/intents';
+import { journalToSend, unbalanced } from './journalSend';
 
 const COLLECTIONS = ['accounts', 'journals', 'tags', 'allocs', 'wallets', 'presets', 'budgets', 'recurring', 'rules'];
 export const normalize = (raw) => Object.fromEntries(COLLECTIONS.map((c) => [c, raw?.[c] || []]));
@@ -80,6 +81,12 @@ async function pushPlain(intents, local, ctx) {
     return out;
   };
 
+  // ⚠ 仕訳は、意図に積んだ時点の中身ではなく、端末にいまある最新の中身を送る（2026-12-09）。
+  //   以前は意図の中身をそのまま送っていたため、借方と貸方の合わない仕訳が1件積まれると
+  //   サーバーに断られ続け、後ろの操作も全部止まった。利用者がその仕訳を直しても消しても、
+  //   古い意図が先に送られるので抜け出せなかった。
+  const localJournals = new Map((local?.journals || []).map((j) => [j.id, j]));
+
   const perItem = {
     journals: { ep: coll.journals, ids: new Set(server.journals.map((j) => j.id)) },
     accounts: { ep: coll.accounts, ids: new Set(server.accounts.map((a) => a.id)) },
@@ -91,7 +98,14 @@ async function pushPlain(intents, local, ctx) {
     if (target) {
       const { ep, ids } = target;
       if (intent.t === 'upsert') {
-        const { id, ...body } = remap(intent.item);
+        let item = intent.item;
+        if (intent.c === 'journals') {
+          item = journalToSend(item, localJournals);
+          if (!item) continue; // 端末で消した仕訳。後ろの remove の意図で片付く
+          const bad = unbalanced(item);
+          if (bad) throw new Error(bad);
+        }
+        const { id, ...body } = remap(item);
         const sid = rid(id);
         if (ids.has(sid)) await ep.update(sid, body);
         else { const created = await ep.create(body); await learn(id, created.id); ids.add(created.id); }
