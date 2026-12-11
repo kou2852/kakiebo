@@ -1,6 +1,7 @@
 import { v4 as uuid } from 'uuid';
-import { putItem, deleteItem, queryByPrefix, getItem } from '../lib/db.js';
-import { getUserId, parseBody, pathParam, ok, created, noContent, badRequest, unauthorized, notFound, tooLong } from '../middleware/apiHelper.js';
+import { putItem, createItem, isRevConflict, deleteItem, queryByPrefix, getItem } from '../lib/db.js';
+import { clientId, markDeleted, wasDeleted } from '../lib/clientId.js';
+import { getUserId, parseBody, pathParam, ok, created, noContent, badRequest, unauthorized, notFound, gone, tooLong } from '../middleware/apiHelper.js';
 
 const SK = (id) => `ACCOUNT#${id}`;
 const VALID_TYPES = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -40,8 +41,11 @@ export async function handler(event) {
     const lenErr = validateLengths(body);
     if (lenErr) return badRequest(lenErr);
 
-    const newId = uuid();
-    const item = await putItem(userId, SK(newId), {
+    // 端末が付けたIDがあればそれを使う（送り直しで2件目を作らないため。lib/clientId.js）
+    const cid = clientId(body.id);
+    const newId = cid || uuid();
+    if (cid && await wasDeleted(userId, SK(newId))) return gone();
+    const data = {
       id: newId,
       name: body.name,
       type: body.type,
@@ -57,9 +61,15 @@ export async function handler(event) {
         ccDelay: body.ccDelay || 1,
         ccFrom: body.ccFrom || '',
       }),
-    });
-
-    return created(strip(item));
+    };
+    try {
+      return created(strip(await createItem(userId, SK(newId), data)));
+    } catch (e) {
+      if (!cid || !isRevConflict(e)) throw e;
+      // 送り直し。届いた中身で上書きする。sys は最初に作ったときの値を守る
+      const existing = await getItem(userId, SK(newId));
+      return ok(strip(await putItem(userId, SK(newId), { ...data, sys: existing?.sys || 0 })));
+    }
   }
 
   // PUT /api/accounts/{id}
@@ -95,6 +105,7 @@ export async function handler(event) {
     if (existing.sys) return badRequest('システム科目は削除できません');
 
     await deleteItem(userId, SK(id));
+    await markDeleted(userId, SK(id));
     return noContent();
   }
 

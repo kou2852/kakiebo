@@ -43,6 +43,8 @@ export const unauthorized = () => res(401, { error: 'Unauthorized' });
 export const notFound = () => res(404, { error: 'Not Found' });
 /** 他端末が先に更新していて、送られてきた rev が古い場合。クライアントは読み直して再試行する */
 export const conflict = (data) => res(409, { error: 'Conflict', ...data });
+// 消したものを同じIDで作り直そうとした（遅れて届いた作成）。端末は作らずに読み飛ばす。
+export const gone = () => res(410, { error: 'Gone' });
 export const serverError = (msg) => res(500, { error: msg || 'Internal Server Error' });
 
 /**

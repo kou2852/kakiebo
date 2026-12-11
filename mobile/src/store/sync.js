@@ -13,7 +13,9 @@ import { open, seal } from '../crypto';
 import { applyIntents } from '../db/intents';
 import { journalToSend, unbalanced } from './journalSend';
 
-const COLLECTIONS = ['accounts', 'journals', 'tags', 'allocs', 'wallets', 'presets', 'budgets', 'recurring', 'rules'];
+const isUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+
+const COLLECTIONS =['accounts', 'journals', 'tags', 'allocs', 'wallets', 'presets', 'budgets', 'recurring', 'rules'];
 export const normalize = (raw) => Object.fromEntries(COLLECTIONS.map((c) => [c, raw?.[c] || []]));
 
 // サーバー側が「全置換 + 版番号」で受けるコレクション
@@ -108,7 +110,19 @@ async function pushPlain(intents, local, ctx) {
         const { id, ...body } = remap(item);
         const sid = rid(id);
         if (ids.has(sid)) await ep.update(sid, body);
-        else { const created = await ep.create(body); await learn(id, created.id); ids.add(created.id); }
+        else {
+          // ⚠ 端末のIDを添えて作る（2026-12-11）。返事を受け取れずに送り直しても、サーバーは同じIDの2件目を作らない。
+          //   添えるのは UUID の形のときだけ（古い形のIDはサーバーが受け取らず、今までどおり振り直す）。
+          let created;
+          try {
+            created = await ep.create(isUuid(id) ? { id, ...body } : body);
+          } catch (e) {
+            // 410＝そのIDはサーバーで消された（別の端末やウェブで削除済み）。作り直さずに読み飛ばす
+            if (e.status === 410) continue;
+            throw e;
+          }
+          await learn(id, created.id); ids.add(created.id);
+        }
       } else if (intent.t === 'remove') {
         const sid = rid(intent.id);
         if (ids.has(sid)) { await ep.remove(sid); ids.delete(sid); }

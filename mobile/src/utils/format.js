@@ -30,9 +30,17 @@ export function today() {
   return ymd(new Date());
 }
 
-/** ユニークID生成 */
+/**
+ * ユニークID生成（UUID v4）。
+ * ⚠ 仕訳・科目はサーバーもこのIDをそのまま使い、同じIDなら2件目を作らない（2026-12-11・backend/src/lib/clientId.js）。
+ *   以前の「時刻＋ランダム4文字」は、定期取引のまとめ記帳のように同じミリ秒で多数作るとぶつかりうる。
+ *   ぶつかると別々の仕訳が1件にまとめられて消えるので、推測できない乱数で作る。
+ * Expo Go(Hermes) には globalThis.crypto が無いので expo-crypto に落とす（crypto/index.js と同じ）。
+ */
 export function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  return require('expo-crypto').randomUUID();
 }
 
 /** 勘定科目区分の日本語マップ */

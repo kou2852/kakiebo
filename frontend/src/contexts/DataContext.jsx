@@ -285,7 +285,8 @@ export function DataProvider({ children }) {
       if (guestMode && !silent) track('journal_added'); // ゲストの記帳はサーバに残らないため件数のみ計測
       return newJ;
     }
-    const created = await api.journals.create(data);
+    // 端末と同じく、こちらで付けたIDで作る（送り直しで2件目を作らない。backend/src/lib/clientId.js）
+    const created = await api.journals.create({ ...data, id: newJ.id });
     setJournals((prev) => [...prev, silent ? { ...created, auto: 1 } : created]);
     return created;
   }, [useLocal, encEnabled, guestMode]);
@@ -366,7 +367,7 @@ export function DataProvider({ children }) {
   const addAccount = useCallback(async (data) => {
     const newA = { id: uid(), ...data, sys: 0 };
     if (useLocal || encEnabled) { setAccounts((prev) => [...prev, newA]); return newA; }
-    const created = await api.accounts.create(data);
+    const created = await api.accounts.create({ ...data, id: newA.id });
     setAccounts((prev) => [...prev, created]);
     return created;
   }, [useLocal, encEnabled]);
