@@ -1,6 +1,7 @@
 import { v4 as uuid } from 'uuid';
-import { putItem, deleteItem, queryByPrefix, queryByDateRange, getItem } from '../lib/db.js';
-import { getUserId, parseBody, pathParam, ok, created, noContent, badRequest, unauthorized, notFound, tooLong } from '../middleware/apiHelper.js';
+import { putItem, createItem, isRevConflict, deleteItem, queryByPrefix, queryByDateRange, getItem } from '../lib/db.js';
+import { clientId, markDeleted, wasDeleted } from '../lib/clientId.js';
+import { getUserId, parseBody, pathParam, ok, created, noContent, badRequest, unauthorized, notFound, gone, tooLong } from '../middleware/apiHelper.js';
 
 const SK = (id) => `JOURNAL#${id}`;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,16 +69,27 @@ export async function handler(event) {
     const lineErr = validateLines(body.lines);
     if (lineErr) return badRequest(lineErr);
 
-    const newId = uuid();
-    const item = await putItem(userId, SK(newId), {
+    // 端末が付けたIDがあればそれを使う（同じ仕訳の送り直しで2件目を作らないため。lib/clientId.js）
+    const cid = clientId(body.id);
+    const newId = cid || uuid();
+    if (cid && await wasDeleted(userId, SK(cid))) return gone();
+    const data = {
       id: newId,
       date: body.date,
       desc: body.desc || '',
       lines: sanitizeLines(body.lines),
-      createdAt: new Date().toISOString(),
-    }, body.date); // GSI1SK = date
-
-    return created(strip(item));
+    };
+    try {
+      const item = await createItem(userId, SK(newId), { ...data, createdAt: new Date().toISOString() }, body.date); // GSI1SK = date
+      return created(strip(item));
+    } catch (e) {
+      if (!cid || !isRevConflict(e)) throw e;
+      // 送り直し。返事が届かなかったあいだに端末で直していることがあるので、届いた中身で上書きする。
+      // 記帳日（createdAt）は最初に作ったときのまま。
+      const existing = await getItem(userId, SK(newId));
+      const item = await putItem(userId, SK(newId), { ...data, createdAt: existing?.createdAt || new Date().toISOString() }, body.date);
+      return ok(strip(item));
+    }
   }
 
   // PUT /api/journals/{id}
@@ -108,6 +120,7 @@ export async function handler(event) {
   // DELETE /api/journals/{id}
   if (method === 'DELETE' && id) {
     await deleteItem(userId, SK(id));
+    await markDeleted(userId, SK(id));
     return noContent();
   }
 

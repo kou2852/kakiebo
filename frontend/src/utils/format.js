@@ -41,9 +41,13 @@ export function today() {
   return ymd(new Date());
 }
 
-/** ユニークID生成 */
+/**
+ * ユニークID生成（UUID v4）。
+ * ⚠ 仕訳・科目はサーバーもこのIDをそのまま使い、同じIDなら2件目を作らない（2026-12-11・backend/src/lib/clientId.js）。
+ *   以前の「時刻＋ランダム4文字」は同じミリ秒で多数作るとぶつかりうるので、推測できない乱数で作る。
+ */
 export function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  return crypto.randomUUID();
 }
 
 /** 勘定科目区分の日本語マップ */

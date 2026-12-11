@@ -29,6 +29,18 @@ export async function putItem(userId, sk, data, gsi1sk) {
   return item;
 }
 
+/**
+ * まだ無いときだけ作る（2026-12-11）。既にあれば ConditionalCheckFailedException（isRevConflict で判定）。
+ * 「調べてから作る」の2段階にすると、同じ仕訳の送信が2つ同時に届いたとき両方とも作ってしまう。
+ */
+export async function createItem(userId, sk, data, gsi1sk) {
+  const { PK, SK, GSI1SK, ...safe } = data || {};
+  const item = { ...safe, PK: userPK(userId), SK: sk, updatedAt: new Date().toISOString() };
+  if (gsi1sk) item.GSI1SK = gsi1sk;
+  await ddb.send(new PutCommand({ TableName: TABLE, Item: item, ConditionExpression: 'attribute_not_exists(SK)' }));
+  return item;
+}
+
 /** 固定PK配下にアイテム1件保存（ユーザー横断でのクエリ用） */
 export async function putGroupedItem(pk, sk, data) {
   const { PK, SK, GSI1SK, ...safe } = data || {};
