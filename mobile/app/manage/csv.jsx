@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import Encoding from 'encoding-japanese';
 import * as Sharing from 'expo-sharing';
 import { useRouter } from 'expo-router';
 import { useData } from '../../src/store/DataProvider';
@@ -187,11 +188,12 @@ export default function Csv() {
     const r = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'] });
     if (r.canceled) return;
     try {
-      const content = await FileSystem.readAsStringAsync(r.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 });
-      // Shift-JIS の CSV は文字化けする。RN には再デコードの手段が無いので、貼り付けを案内する。
-      if (content.includes('�')) {
-        Alert.alert('文字化けしています', 'UTF-8 で保存し直すか、内容をコピーして下の欄に貼り付けてください。');
-      }
+      // ⚠ 生のバイトで読んでから文字コードを判定する（2026-12-14）。カード会社の CSV は Shift_JIS が多く、
+      //   UTF-8 決め打ちだと iOS は「is not readable」で落ち、Android は文字化けしていた。
+      const b64 = await FileSystem.readAsStringAsync(r.assets[0].uri, { encoding: FileSystem.EncodingType.Base64 });
+      const bytes = Encoding.base64Decode(b64);
+      const from = Encoding.detect(bytes, ['UTF8', 'SJIS']) || 'UTF8';
+      const content = Encoding.convert(bytes, { to: 'UNICODE', from, type: 'string' }).replace(/^\uFEFF/, '');
       setText(content);
     } catch (e) {
       Alert.alert('読み込めません', e?.message || String(e));
