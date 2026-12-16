@@ -153,7 +153,17 @@
           ]
         }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.kurofukubo.widgets.** { *; }"
+          }
+        }
+      ]
     ],
     "owner": "pokupoku_x_x_x",
     "extra": {
