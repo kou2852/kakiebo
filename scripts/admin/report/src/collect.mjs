@@ -1,8 +1,8 @@
-// AWS から生データを読む（読み取りのみ）。集計の判断は metrics.mjs、文面は format.mjs に置く。
+// AWS から生データを読む（読み取りのみ。例外はログの日ごとのまとめの保存だけ）。集計の判断は metrics.mjs、文面は format.mjs に置く。
 // Lambda の Node.js ランタイムに AWS SDK v3 が同梱されているので、依存パッケージは持たない。
 
-import { gunzipSync } from 'node:zlib';
-import { S3Client, ListObjectsV2Command, GetObjectCommand } from '@aws-sdk/client-s3';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { S3Client, ListObjectsV2Command, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { CognitoIdentityProviderClient, ListUsersCommand, DescribeUserPoolCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { SESv2Client, GetAccountCommand } from '@aws-sdk/client-sesv2';
 import { CloudWatchLogsClient, FilterLogEventsCommand } from '@aws-sdk/client-cloudwatch-logs';
@@ -42,46 +42,107 @@ const cw = new CloudWatchClient({ region });
 const ddb = new DynamoDBClient({ region });
 const ssm = new SSMClient({ region });
 
-/** 指定した接頭辞・配信の UTC 日のログのキー一覧 */
-async function listLogKeys(prefix, distributionId, utcDates) {
+// ── アクセスログ ─────────────────────────────────
+// CloudFront のログは1日あたり数十ファイルに分かれて届く。毎回すべてを読み直すと GET が増え続けるので
+// （2026-11 に S3 の料金が増えた原因）、締まった日は配信ごと・1日1つにまとめて保存し、以後はそのまとめだけを読む。
+// まとめは各ファイルの本文（LP は lpBeaconLines で絞ったあと）をつなげただけ。集計（parseLogs）は行ごとに読むので、
+// 結果は元のファイルを読んだときと同じ。
+// 置き場所は app/bundles/<配信ID>.<UTC日>.gz（LP の分も）。app/ のライフサイクル expire-90d で90日で消える。
+const DAY = 86400000;
+// 読むログ。app.kurofukubo.com は全行、LP はゲスト専用ビルド（kurofukubo.com/app/）のビーコンの行だけ
+const sources = () => [
+  { prefix: CONFIG.logPrefix, distributionId: CONFIG.distributionId, pick: (t) => t },
+  { prefix: LP_LOG.prefix, distributionId: LP_LOG.distributionId, pick: lpBeaconLines },
+];
+const bundlePrefix = () => `${CONFIG.logPrefix}bundles/`;
+export const bundleKey = (distributionId, d) => `${bundlePrefix()}${distributionId}.${d}.gz`;
+// CloudFront のログは遅れて届くことがある（公式には最大24時間）。UTC で2日前より前の日だけを締まったとみなす
+export const isClosedDay = (d, now = Date.now()) => d <= new Date(now - 2 * DAY).toISOString().slice(0, 10);
+
+/** 接頭辞に当たるキーを全部 */
+async function listKeys(prefix, client) {
   const keys = [];
-  for (const d of utcDates) {
-    let token;
-    do {
-      const page = await s3.send(new ListObjectsV2Command({
-        Bucket: CONFIG.logBucket, Prefix: `${prefix}${distributionId}.${d}-`, ContinuationToken: token,
-      }));
-      for (const o of page.Contents || []) keys.push(o.Key);
-      token = page.IsTruncated ? page.NextContinuationToken : undefined;
-    } while (token);
-  }
+  let token;
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: CONFIG.logBucket, Prefix: prefix, ContinuationToken: token }));
+    for (const o of page.Contents || []) keys.push(o.Key);
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
   return keys;
 }
+
+/** キーの順に、展開した本文 */
+async function getTexts(keys, client) {
+  const texts = new Array(keys.length);
+  let i = 0;
+  const worker = async () => {
+    while (i < keys.length) {
+      const n = i++;
+      const obj = await client.send(new GetObjectCommand({ Bucket: CONFIG.logBucket, Key: keys[n] }));
+      texts[n] = gunzipSync(await obj.Body.transformToByteArray()).toString('utf8');
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, worker));
+  return texts;
+}
+
+/** 保存済みのまとめのキー（1回の一覧で全部分かる。無いものを GET で確かめると、権限によっては 404 でなく 403 になる） */
+export async function listBundles(client = s3) {
+  return new Set(await listKeys(bundlePrefix(), client));
+}
+
+/** 元のファイルの本文（その配信・その日のぶん全部。LP は絞ったあと） */
+async function rawDayTexts(src, d, client) {
+  return (await getTexts(await listKeys(`${src.prefix}${src.distributionId}.${d}-`, client), client)).map(src.pick);
+}
+
+/**
+ * 締まった日の本文を1つの文字列で。まとめがあればそれだけを読み、無ければ元のファイルから作って保存する。
+ * 元のファイルが1つも無い日は null（設定の食い違いのこともあるので、空のまとめは保存しない）。
+ * 保存に失敗しても本文は返す（次の回にまた作る）。
+ */
+export async function closedDayText(src, d, bundles, client = s3) {
+  const key = bundleKey(src.distributionId, d);
+  if (bundles.has(key)) return (await getTexts([key], client))[0];
+  const texts = await rawDayTexts(src, d, client);
+  if (!texts.length) return null;
+  const text = texts.join('\n');
+  try {
+    await client.send(new PutObjectCommand({ Bucket: CONFIG.logBucket, Key: key, Body: gzipSync(text), ContentType: 'application/gzip' }));
+  } catch (e) {
+    console.warn(`ログのまとめを保存できず ${key}: ${e?.name || ''} ${e?.message || ''}`);
+  }
+  return text;
+}
+export { sources as logSources };
 
 /**
  * 指定したUTC日のアクセスログを全部読み、展開した本文の配列を返す。
  * LP のログからは、ゲスト専用ビルド（kurofukubo.com/app/）のビーコンの行だけを足す（lpBeaconLines）。
  */
-export async function readLogs(utcDates) {
-  const keys = await listLogKeys(CONFIG.logPrefix, CONFIG.distributionId, utcDates);
-  // 1件も無いのは「アクセスが無い」ではなく設定の食い違い（配信IDの変更など）。0と誤読しないよう失敗扱いにする
-  if (!keys.length) throw new Error('アクセスログが1件も見つかりません（バケット・配信IDを確認）');
-  // LP 側は無い時間帯もあるので、0件でも失敗にしない
-  const lpKeys = new Set(await listLogKeys(LP_LOG.prefix, LP_LOG.distributionId, utcDates));
-  keys.push(...lpKeys);
-
-  const texts = [];
-  let i = 0;
+export async function readLogs(utcDates, client = s3, now = Date.now()) {
+  const bundles = await listBundles(client);
+  const [app, lp] = sources();
+  const jobs = utcDates.flatMap((d) => [[app, d], [lp, d]]);
+  const out = { app: [], lp: [] };
+  // 初回は日ごとに数十ファイルを読むので、4つずつ並べる（ファイルは日の中で16並び）
   const worker = async () => {
-    while (i < keys.length) {
-      const key = keys[i++];
-      const obj = await s3.send(new GetObjectCommand({ Bucket: CONFIG.logBucket, Key: key }));
-      const text = gunzipSync(await obj.Body.transformToByteArray()).toString('utf8');
-      texts.push(lpKeys.has(key) ? lpBeaconLines(text) : text);
+    while (jobs.length) {
+      const [src, d] = jobs.shift();
+      const bucket = src === app ? out.app : out.lp;
+      if (isClosedDay(d, now)) {
+        const t = await closedDayText(src, d, bundles, client);
+        if (t !== null) bucket.push(t);
+      } else {
+        bucket.push(...await rawDayTexts(src, d, client));
+      }
     }
   };
-  await Promise.all(Array.from({ length: 16 }, worker));
-  return texts;
+  await Promise.all(Array.from({ length: 4 }, worker));
+  // 1件も無いのは「アクセスが無い」ではなく設定の食い違い（配信IDの変更など）。0と誤読しないよう失敗扱いにする
+  // LP 側は無い時間帯もあるので、0件でも失敗にしない
+  if (!out.app.length) throw new Error('アクセスログが1件も見つかりません（バケット・配信IDを確認）');
+  return [...out.app, ...out.lp];
 }
 
 /**

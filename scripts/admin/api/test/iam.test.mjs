@@ -9,7 +9,7 @@ const tpl = read('../template.yaml');
 
 // コマンド名 → IAM のアクション。Lambda で通らない道（health の DescribeLogGroups・Discord の送信系）は除く
 const ACTION = {
-  ListObjectsV2Command: 's3:ListBucket', GetObjectCommand: 's3:GetObject',
+  ListObjectsV2Command: 's3:ListBucket', GetObjectCommand: 's3:GetObject', PutObjectCommand: 's3:PutObject',
   ListUsersCommand: 'cognito-idp:ListUsers', DescribeUserPoolCommand: 'cognito-idp:DescribeUserPool',
   GetAccountCommand: 'ses:GetAccount', FilterLogEventsCommand: 'logs:FilterLogEvents',
   StartQueryCommand: 'logs:StartQuery', GetQueryResultsCommand: 'logs:GetQueryResults',
@@ -51,4 +51,9 @@ test('LP のログ（ゲスト専用ビルドのビーコン）も読める', as
   const { LP_LOG } = await import('../../report/src/metrics.mjs');
   assert.ok(tpl.includes(`- ${LP_LOG.prefix}*`), `s3:prefix に ${LP_LOG.prefix}* が無い`);
   assert.ok(tpl.includes(`arn:aws:s3:::\${LogBucket}/${LP_LOG.prefix}*`), `GetObject に ${LP_LOG.prefix}* が無い`);
+});
+
+test('S3 に書けるのはログのまとめの置き場所だけ', () => {
+  const puts = [...tpl.matchAll(/Action: s3:PutObject\r?\n\s*Resource: (.*?)\r?$/gm)].map((m) => m[1]);
+  assert.deepEqual(puts, ['!Sub arn:aws:s3:::${LogBucket}/${LogPrefix}bundles/*']);
 });

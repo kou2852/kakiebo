@@ -2,12 +2,13 @@
 // 結果は cache.mjs でしばらくとっておく（タブを切り替えるたびに取り直さない）。
 // Discord 定時レポートと共有する読み取り（Cognito・SES・CloudWatch など）は report/src/collect.mjs の関数をそのまま使う。
 
-import { mkdirSync, writeFileSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, statSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join, basename } from 'node:path';
 import * as collect from '../report/src/collect.mjs';
 import {
   lastDays, jstDayOfIso, isWaitingInquiry, judgeChecks, judgeCsp, judgeSignals, judgeWatch,
-  cspStateOf, isWriteReq, SELF_PREFIXES, LP_LOG,
+  cspStateOf, isWriteReq, SELF_PREFIXES,
 } from '../report/src/metrics.mjs';
 import { s3, ddb, cognito, cmd, insights, friendly, LOGIN_HINT, isAuthError } from './aws.mjs';
 import { CACHE_DIR, PF_CACHE_DIR, API_LOG_GROUP, SETTINGS_LOG_GROUP, SELF_SUBS } from './config.mjs';
@@ -35,25 +36,53 @@ const utcDayBefore = (d) => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).to
 
 /**
  * 集計する JST の日付ぶんのログを手元に写す（増分）。ファイル名は UTC の日付で、JST の1日は UTC の前日15時〜当日15時。
- * LP のログも写す（ゲスト専用ビルドのビーコン用。どの行を使うかは analyze.mjs が lpBeaconLines で絞る）
+ * LP のログも写す（ゲスト専用ビルドのビーコン用。どの行を使うかは analyze.mjs が lpBeaconLines で絞る）。
+ * 締まった日は、元のファイルではなく配信・日ごとのまとめ（collect.closedDayText）を1つだけ写す。
+ * Lambda では手元（/tmp）が立ち上がり直すたびに消えるので、毎回すべてのファイルを取り直して GET が増えていた（2026-11）。
+ * 手元の1日は「元のファイル」か「まとめ1つ」のどちらかだけにする（両方あると analyze が二重に数える）。
+ * まとめの名前も配信IDで始まるので、LP のまとめにも analyze の lpBeaconLines が掛かる（絞った後の行に掛けても同じ行が残る）。
  */
 async function syncLogs(dayList) {
   mkdirSync(CACHE_DIR, { recursive: true });
   const span = new Set();
   for (const d of dayList) { span.add(d); span.add(utcDayBefore(d)); }
-  const objects = [];
+  const localBundle = (src, d) => join(CACHE_DIR, `${src.distributionId}.${d}.bundle.gz`);
+  const jobs = [];
+  const open = [];
+  for (const src of collect.logSources()) {
+    for (const d of span) {
+      if (!collect.isClosedDay(d)) open.push([src, d]);
+      else if (!existsSync(localBundle(src, d))) jobs.push([src, d]);
+    }
+  }
+  let downloaded = 0;
   try {
-    const sources = [[CONFIG.logPrefix, CONFIG.distributionId], [LP_LOG.prefix, LP_LOG.distributionId]];
-    await Promise.all([...span].flatMap((d) => sources.map(async ([prefix, dist]) => {
+    if (jobs.length) {
+      const bundles = await collect.listBundles();
+      const worker = async () => {
+        while (jobs.length) {
+          const [src, d] = jobs.shift();
+          const text = await collect.closedDayText(src, d, bundles);
+          downloaded++;
+          if (text === null) continue;
+          writeFileSync(localBundle(src, d), gzipSync(text));
+          // 同じ日の元のファイルが手元に残っていれば消す（二重に数えない）
+          for (const f of readdirSync(CACHE_DIR)) if (f.startsWith(`${src.distributionId}.${d}-`)) rmSync(join(CACHE_DIR, f));
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, worker));
+    }
+    const objects = [];
+    await Promise.all(open.map(async ([src, d]) => {
       let token;
       do {
         const page = await s3.send(new cmd.ListObjectsV2Command({
-          Bucket: CONFIG.logBucket, Prefix: `${prefix}${dist}.${d}-`, ContinuationToken: token,
+          Bucket: CONFIG.logBucket, Prefix: `${src.prefix}${src.distributionId}.${d}-`, ContinuationToken: token,
         }));
         objects.push(...(page.Contents || []));
         token = page.IsTruncated ? page.NextContinuationToken : undefined;
       } while (token);
-    })));
+    }));
     const todo = objects.filter((o) => {
       try { return statSync(join(CACHE_DIR, basename(o.Key))).size !== o.Size; } catch { return true; }
     });
@@ -66,7 +95,7 @@ async function syncLogs(dayList) {
       }
     };
     await Promise.all(Array.from({ length: 16 }, worker));
-    return { files: objects.length, downloaded: todo.length };
+    return { files: objects.length, downloaded: downloaded + todo.length };
   } catch (e) { throw friendly(e, 'アクセスログの同期'); }
 }
 
