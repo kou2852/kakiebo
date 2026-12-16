@@ -112,6 +112,8 @@ export function Screen({ children, scroll = true, stickyTop, stickyBottom, refre
         // 下へ引くとキーボードも一緒に下がる（iOS）。Android は引いた時点で閉じる
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
+        // iOS はキーボードの高さぶん余白を足し、入力中の欄を見える位置へ送る（Android は上の useEffect で同じことをしている）
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       >
         <ScreenScroll.Provider value={scroller}><ScrollWatch.Provider value={watch}>{children}</ScrollWatch.Provider></ScreenScroll.Provider>
       </ScrollView>
